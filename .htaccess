@@ -1,0 +1,32 @@
+Options -Indexes -MultiViews
+DirectoryIndex index.html index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Keep backend and configuration files private when the project folder is
+    # also the hosting document root.
+    RewriteRule ^public(?:/|$) - [F,L,NC]
+    RewriteRule ^(?:app|bootstrap|config|database|resources|routes|storage|vendor)(?:/|$) - [F,L,NC]
+    RewriteRule ^(?:artisan|composer\.(?:json|lock)|package(?:-lock)?\.json|vite\.config\.js|\.env(?:\..*)?|\.gitignore|\.editorconfig|DEPLOYMENT-README\.txt|VERSION)$ - [F,L,NC]
+
+    # Send all API paths to Laravel before looking for static files.
+    RewriteRule ^api(?:/.*)?$ index.php [QSA,L]
+
+    # Serve built assets and images from Laravel's public directory.
+    RewriteCond %{DOCUMENT_ROOT}/public/$1 -f
+    RewriteRule ^(.+)$ public/$1 [END]
+
+    # Let Laravel return the built app for client-side routes.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+<IfModule mod_mime.c>
+    AddType application/javascript .js .mjs
+    AddType text/css .css
+</IfModule>

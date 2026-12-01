@@ -146,6 +146,7 @@ export function CourseCatalog({
   const visitInFlight = useRef(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [openingCourseId, setOpeningCourseId] = useState('');
+  const [courseViewTab, setCourseViewTab] = useState('all'); // 'all' | 'enrolled'
 
   // Certificate Data & State
   const [certificates, setCertificates] = useState(() => {
@@ -770,11 +771,21 @@ export function CourseCatalog({
   // TAB 1: MINIMAL COURSE TAB (Banner Img + Course Name + Two Buttons)
   // =========================================================================
   if (isCoursesOnly) {
+    const enrolledList = selectEnrolledCourses(enrollment.courses, searchQuery);
+    const enrolledIds = new Set((enrollment.courses || []).map(c => c.id));
+    const unenrolledList = filteredCourses.filter(c => !enrolledIds.has(c.id));
+    const displayedCourses = !isAdmin && courseViewTab === 'enrolled'
+      ? enrolledList
+      : !isAdmin && courseViewTab === 'unenrolled'
+        ? unenrolledList
+        : filteredCourses;
+
     return (
       <div className="minimal-course-container">
         {/* Minimal Header */}
         <div className="minimal-course-header">
           <div>
+            <span className="pp-eyebrow">ACADEMICS</span>
             <h1 className="minimal-page-title">Courses</h1>
             <p className="minimal-page-subtitle">Select a course to continue learning or upload your certificate.</p>
           </div>
@@ -795,105 +806,201 @@ export function CourseCatalog({
           </div>
         </div>
 
-        {!isAdmin && <section className="enrolled-courses-section" aria-labelledby="enrolled-courses-heading">
-          <h2 id="enrolled-courses-heading">Enrolled courses</h2>
-          <p>Courses you have visited appear here so you can continue learning.</p>
-          {enrollment.owner !== currentStudentId || enrollment.loading ? <p role="status">Loading your enrolled courses…</p> : enrollment.error ?
-            <div role="alert"><p>{enrollment.error}</p><button className="button minimal" onClick={() => fetchPrograms()}>Try again</button></div> :
-            selectEnrolledCourses(enrollment.courses, searchQuery).length ? <div className="enrolled-courses-list">
-              {selectEnrolledCourses(enrollment.courses, searchQuery).map(course => <article className="enrolled-course-row" key={course.id}>
-                <div><strong>{course.title}</strong><span>{course.issuer || course.provider || 'Podar Pathways'}</span></div>
-                <button className="button minimal" disabled={openingCourseId !== ''} onClick={() => handleOpenCourse(course)}>{openingCourseId === course.id ? 'Opening…' : 'Revisit'} <ExternalLink size={14} /></button>
-              </article>)}
-            </div> : <div className="enrolled-courses-empty"><BookOpen size={28} /><h3>{searchQuery ? 'No enrolled courses match your search' : 'No enrolled courses yet'}</h3><p>{searchQuery ? 'Try another course name.' : 'Click Visit on a course below to add it here.'}</p></div>}
-        </section>}
-        <h2 className="course-catalog-heading">All courses</h2>
-        {/* Minimal Course Cards: Banner Img + Course Name + Validity + Two Buttons */}
-        <section className="minimal-course-grid">
-          {filteredCourses.length > 0 ? (
-            filteredCourses.map(course => {
-              const cert = getStudentCertForCourse(course);
-              const isOpening = openingCourseId === course.id;
-              const bannerImage = course.bannerImg || course.image || course.image_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80';
-              const validity = getCourseValidityInfo(course.validTill || course.deadline || course.valid_till);
+        {/* Three Course Selector Tiles: Enrolled, Unenrolled & All Courses */}
+        {!isAdmin && (
+          <div className="course-selector-tiles" role="tablist" aria-label="Course views">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={courseViewTab === 'enrolled'}
+              className={`course-selector-tile ${courseViewTab === 'enrolled' ? 'active' : ''}`}
+              onClick={() => setCourseViewTab('enrolled')}
+            >
+              <div className="course-tile-icon">
+                <Check size={20} />
+              </div>
+              <div className="course-tile-meta">
+                <strong>Enrolled Courses</strong>
+                <span>Continue courses you started</span>
+              </div>
+              <span className="course-tile-count">
+                {enrollment.owner === currentStudentId && !enrollment.loading ? enrolledList.length : '–'}
+              </span>
+            </button>
 
-              return (
-                <article key={course.id} className="minimal-course-card">
-                  {/* 1. Banner Image */}
-                  <div className="minimal-course-banner">
-                    <img
-                      src={bannerImage}
-                      alt={course.title}
-                      loading="lazy"
-                      onError={(e) => {
-                        e.currentTarget.src = 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80';
-                      }}
-                    />
-                  </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={courseViewTab === 'unenrolled'}
+              className={`course-selector-tile ${courseViewTab === 'unenrolled' ? 'active' : ''}`}
+              onClick={() => setCourseViewTab('unenrolled')}
+            >
+              <div className="course-tile-icon">
+                <Sparkles size={20} />
+              </div>
+              <div className="course-tile-meta">
+                <strong>Unenrolled Courses</strong>
+                <span>New courses to explore</span>
+              </div>
+              <span className="course-tile-count">
+                {enrollment.owner === currentStudentId && !enrollment.loading ? unenrolledList.length : '–'}
+              </span>
+            </button>
 
-                  <div className="minimal-course-body">
-                    {/* 2. Course Name */}
-                    <div className="minimal-course-header-meta">
-                      <h3 className="minimal-course-title">{course.title}</h3>
-                    </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={courseViewTab === 'all'}
+              className={`course-selector-tile ${courseViewTab === 'all' ? 'active' : ''}`}
+              onClick={() => setCourseViewTab('all')}
+            >
+              <div className="course-tile-icon">
+                <BookOpen size={20} />
+              </div>
+              <div className="course-tile-meta">
+                <strong>All Courses</strong>
+                <span>Explore full course catalog</span>
+              </div>
+              <span className="course-tile-count">{filteredCourses.length}</span>
+            </button>
+          </div>
+        )}
 
-                    {/* 3. Two Buttons */}
-                    <div className="minimal-course-actions">
-                      {/* Button 1: Continue course (redirects to external site) */}
-                      <button
-                        className="button primary minimal-btn"
-                        onClick={() => handleOpenCourse(course)}
-                        disabled={openingCourseId !== '' || enrollment.owner !== currentStudentId || enrollment.loading}
-                      >
-                        <span>{isOpening ? 'Opening...' : 'Visit'}</span>
-                        <ExternalLink size={14} />
-                      </button>
+        <h2 className="course-catalog-heading">
+          {!isAdmin && courseViewTab === 'enrolled'
+            ? 'Enrolled Courses'
+            : !isAdmin && courseViewTab === 'unenrolled'
+              ? 'Unenrolled Courses'
+              : 'All Courses'}
+        </h2>
 
-                      {/* Button 2: Upload Certificate */}
-                      {cert?.status === 'verified' ? (
-                        <button
-                          className="button minimal minimal-btn verified"
-                          onClick={() => {
-                            const idx = onlyVerifiedCertificates.findIndex(c => c.id === cert.id);
-                            setLightboxIndex(idx !== -1 ? idx : 0);
-                          }}
-                          title="View Verified Certificate"
-                        >
-                          <Award size={14} />
-                          <span>View Certificate</span>
-                        </button>
-                      ) : cert?.status === 'pending' ? (
-                        <button
-                          className="button minimal minimal-btn pending"
-                          onClick={() => setPendingInfoCert(cert)}
-                          title="Click to view submission status"
-                        >
-                          <Clock size={14} />
-                          <span>Under Review</span>
-                        </button>
-                      ) : (
-                        <button
-                          className="button minimal minimal-btn"
-                          onClick={() => handleOpenUploadModal(course)}
-                          title="Upload your certificate"
-                        >
-                          <Upload size={14} />
-                          <span>Upload Certificate</span>
-                        </button>
+        {/* Loading / Error State when Enrolled tile is active */}
+        {!isAdmin && courseViewTab === 'enrolled' && (enrollment.owner !== currentStudentId || enrollment.loading) ? (
+          <div className="enrolled-courses-empty" role="status">
+            <Clock size={26} />
+            <h3>Loading your enrolled courses…</h3>
+          </div>
+        ) : !isAdmin && courseViewTab === 'enrolled' && enrollment.error ? (
+          <div className="enrolled-courses-empty" role="alert">
+            <AlertCircle size={26} />
+            <h3>{enrollment.error}</h3>
+            <button type="button" className="button minimal" onClick={() => fetchPrograms()} style={{ marginTop: 10 }}>
+              Try again
+            </button>
+          </div>
+        ) : (
+          /* Course Cards Under Selected Tile */
+          <section className="minimal-course-grid">
+            {displayedCourses.length > 0 ? (
+              displayedCourses.map(course => {
+                const cert = getStudentCertForCourse(course);
+                const isOpening = openingCourseId === course.id;
+                const isEnrolled = enrolledIds.has(course.id);
+                const bannerImage = course.bannerImg || course.image || course.image_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80';
+
+                return (
+                  <article key={course.id} className="minimal-course-card">
+                    {/* 1. Banner Image */}
+                    <div className="minimal-course-banner">
+                      <img
+                        src={bannerImage}
+                        alt={course.title}
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.src = 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80';
+                        }}
+                      />
+                      {isEnrolled && (
+                        <span className="course-enrolled-badge">
+                          <Check size={11} /> Enrolled
+                        </span>
                       )}
                     </div>
-                  </div>
-                </article>
-              );
-            })
-          ) : (
-            <div className="minimal-empty-state">
-              <BookOpen size={36} color="#94a3b8" />
-              <h3>No courses found</h3>
-              <p>Try searching with another keyword.</p>
-            </div>
-          )}
-        </section>
+
+                    <div className="minimal-course-body">
+                      {/* 2. Course Name */}
+                      <div className="minimal-course-header-meta">
+                        <h3 className="minimal-course-title">{course.title}</h3>
+                      </div>
+
+                      {/* 3. Two Buttons */}
+                      <div className="minimal-course-actions">
+                        {/* Button 1: Continue / Visit course */}
+                        <button
+                          className="button primary minimal-btn"
+                          onClick={() => handleOpenCourse(course)}
+                          disabled={openingCourseId !== '' || enrollment.owner !== currentStudentId || enrollment.loading}
+                        >
+                          <span>{isOpening ? 'Opening...' : isEnrolled ? 'Revisit' : 'Visit'}</span>
+                          <ExternalLink size={14} />
+                        </button>
+
+                        {/* Button 2: Upload Certificate */}
+                        {cert?.status === 'verified' ? (
+                          <button
+                            className="button minimal minimal-btn verified"
+                            onClick={() => {
+                              const idx = onlyVerifiedCertificates.findIndex(c => c.id === cert.id);
+                              setLightboxIndex(idx !== -1 ? idx : 0);
+                            }}
+                            title="View Verified Certificate"
+                          >
+                            <Award size={14} />
+                            <span>View Certificate</span>
+                          </button>
+                        ) : cert?.status === 'pending' ? (
+                          <button
+                            className="button minimal minimal-btn pending"
+                            onClick={() => setPendingInfoCert(cert)}
+                            title="Click to view submission status"
+                          >
+                            <Clock size={14} />
+                            <span>Under Review</span>
+                          </button>
+                        ) : (
+                          <button
+                            className="button minimal minimal-btn"
+                            onClick={() => handleOpenUploadModal(course)}
+                            title="Upload your certificate"
+                          >
+                            <Upload size={14} />
+                            <span>Upload Certificate</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })
+            ) : !isAdmin && courseViewTab === 'unenrolled' ? (
+              <div className="minimal-empty-state" style={{ gridColumn: '1 / -1' }}>
+                <Check size={36} color="#0d9488" />
+                <h3>{searchQuery ? 'No unenrolled courses match your search' : 'You have enrolled in all available courses!'}</h3>
+                <p>{searchQuery ? 'Try searching with another keyword.' : 'Switch to Enrolled Courses or All Courses to revisit them.'}</p>
+              </div>
+            ) : !isAdmin && courseViewTab === 'enrolled' ? (
+              <div className="minimal-empty-state" style={{ gridColumn: '1 / -1' }}>
+                <BookOpen size={36} color="#94a3b8" />
+                <h3>{searchQuery ? 'No enrolled courses match your search' : 'No enrolled courses yet'}</h3>
+                <p>{searchQuery ? 'Try searching with another keyword.' : 'Click Visit on any course in All Courses to enroll and track it here.'}</p>
+                <button
+                  type="button"
+                  className="button primary"
+                  style={{ marginTop: 12 }}
+                  onClick={() => setCourseViewTab('all')}
+                >
+                  Browse All Courses
+                </button>
+              </div>
+            ) : (
+              <div className="minimal-empty-state" style={{ gridColumn: '1 / -1' }}>
+                <BookOpen size={36} color="#94a3b8" />
+                <h3>No courses found</h3>
+                <p>Try searching with another keyword.</p>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Modals & Viewer */}
         {renderUploadModal()}

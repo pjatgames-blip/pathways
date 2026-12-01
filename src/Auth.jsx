@@ -121,16 +121,6 @@ export function Auth({ state, setState, onLogin, authView, setAuthView, notify }
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  // Direct login code recognition
-  const DIRECT_ADMIN_CODES = ['admin', 'podar', 'drhpsingh', 'podaradmin', 'master', 'direct', 'directlogin'];
-  const DIRECT_STUDENT_CODES = ['student', 'std', 'studentdemo', 'demostudent'];
-  const DIRECT_LOGIN_CODES = [...DIRECT_ADMIN_CODES, ...DIRECT_STUDENT_CODES];
-
-  const cleanEmail = email.trim().toLowerCase();
-  const isDirectAdmin = DIRECT_ADMIN_CODES.includes(cleanEmail);
-  const isDirectStudent = DIRECT_STUDENT_CODES.includes(cleanEmail);
-  const isDirectCode = isDirectAdmin || isDirectStudent;
-
   // Flow and status states
   const [otpSent, setOtpSent] = useState(false);
   const [adminNeedsOtp, setAdminNeedsOtp] = useState(false);
@@ -226,41 +216,9 @@ export function Auth({ state, setState, onLogin, authView, setAuthView, notify }
     }
   };
 
-  // ==========================================
-  // DIRECT MASTER LOGIN HANDLER
-  // ==========================================
-  const handleDirectLogin = async () => {
-    try {
-      const res = await apiRequest('/api/auth/direct-login', { code: email.trim() });
-      const sessionData = res.session || res;
-      if (!sessionData?.id || !['student', 'admin'].includes(sessionData.role)) {
-        throw new Error('The server did not return a valid session. Please sign in again.');
-      }
-      if (sessionData?.student) {
-        setState(prev => {
-          const list = prev.students || [];
-          const exists = list.find(s => s.id === sessionData.student.id || s.email === sessionData.student.email);
-          return {
-            ...prev,
-            students: exists
-              ? list.map(s => s.id === exists.id ? { ...exists, ...sessionData.student } : s)
-              : [sessionData.student, ...list]
-          };
-        });
-      }
-      notify(res.message || 'Direct login successful!');
-      onLogin(sessionData);
-    } catch (err) {
-      setNotice({ type: 'error', text: err.message });
-    }
-  };
-
   // Submit complete 1-step registration form
   const handleStudentRegisterSubmit = async (e) => {
     e.preventDefault();
-    if (isDirectCode) {
-      return handleDirectLogin();
-    }
 
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       return setNotice({ type: 'error', text: 'Please enter a valid email address.' });
@@ -311,9 +269,6 @@ export function Auth({ state, setState, onLogin, authView, setAuthView, notify }
   // ==========================================
   const handleStudentLogin = async (e) => {
     e.preventDefault();
-    if (isDirectCode) {
-      return handleDirectLogin();
-    }
 
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       return setNotice({ type: 'error', text: 'Please enter your registered email address.' });
@@ -423,9 +378,6 @@ export function Auth({ state, setState, onLogin, authView, setAuthView, notify }
   // ==========================================
   const handleAdminLoginSubmit = async (e) => {
     e.preventDefault();
-    if (isDirectCode) {
-      return handleDirectLogin();
-    }
 
     // If waiting for 2FA OTP verification
     if (adminNeedsOtp) {
@@ -740,62 +692,48 @@ export function Auth({ state, setState, onLogin, authView, setAuthView, notify }
                       autoCapitalize="none"
                       value={email}
                       onChange={e => setEmail(e.target.value)}
-                      placeholder="e.g. student@podar.edu or enter 'student'"
+                      placeholder="Enter your email here"
                       autoFocus
                       required
                     />
                   </div>
-                  {isDirectStudent && (
-                    <div style={{ marginTop: '6px', padding: '6px 10px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '6px', color: '#047857', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <ShieldCheck size={14} /> Direct Student code recognized. Click <strong>Direct Sign In as Student</strong> or press Enter to login immediately without password.
-                    </div>
-                  )}
-                  {isDirectAdmin && (
-                    <div style={{ marginTop: '6px', padding: '6px 10px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '6px', color: '#047857', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <ShieldCheck size={14} /> Direct Admin code recognized. Click <strong>Direct Sign In as Admin</strong> or press Enter to login immediately without password.
-                    </div>
-                  )}
                 </label>
 
-                {!isDirectCode && (
-                  <label className="field">
-                    <span>Password</span>
-                    <div className="input-wrap has-eye">
-                      <Lock size={16} />
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        value={password}
-                        onChange={e => setPassword(e.target.value)}
-                        placeholder="Enter your password"
-                        required={!isDirectCode}
-                      />
-                      <button
-                        type="button"
-                        className="input-eye-btn"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        aria-pressed={showPassword}
-                        onClick={() => setShowPassword(!showPassword)}
-                      >
-                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </div>
-                  </label>
-                )}
-
-                {!isDirectCode && (
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -4 }}>
+                <label className="field">
+                  <span>Password</span>
+                  <div className="input-wrap has-eye">
+                    <Lock size={16} />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      required
+                    />
                     <button
                       type="button"
-                      className="resend-button"
-                      onClick={() => changeView('forgot-password')}
+                      className="input-eye-btn"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword(!showPassword)}
                     >
-                      Forgot password?
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </div>
-                )}
+                </label>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -4 }}>
+                  <button
+                    type="button"
+                    className="resend-button"
+                    onClick={() => changeView('forgot-password')}
+                  >
+                    Forgot password?
+                  </button>
+                </div>
 
                 <button className="button primary full" type="submit" disabled={loading}>
-                  {loading ? 'Signing in…' : (isDirectStudent ? 'Direct Sign In as Student' : (isDirectAdmin ? 'Direct Sign In as Admin' : 'Sign In to Dashboard'))} <ArrowRight size={17} />
+                  {loading ? 'Signing in…' : 'Sign In to Dashboard'} <ArrowRight size={17} />
                 </button>
               </form>
 
@@ -982,50 +920,38 @@ export function Auth({ state, setState, onLogin, authView, setAuthView, notify }
                           autoCapitalize="none"
                           value={email}
                           onChange={e => setEmail(e.target.value)}
-                          placeholder="e.g. admin@podar.edu or enter code 'podar'"
+                          placeholder="Enter your email here"
                           autoFocus
                           required
                         />
                       </div>
-                      {isDirectStudent && (
-                        <div style={{ marginTop: '6px', padding: '6px 10px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '6px', color: '#047857', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <ShieldCheck size={14} /> Direct Student code recognized. Click <strong>Direct Sign In as Student</strong> or press Enter to login immediately without password.
-                        </div>
-                      )}
-                      {isDirectAdmin && (
-                        <div style={{ marginTop: '6px', padding: '6px 10px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '6px', color: '#047857', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <ShieldCheck size={14} /> Direct Admin code recognized. Click <strong>Direct Sign In as Admin</strong> or press Enter to login immediately without password.
-                        </div>
-                      )}
                     </label>
 
-                    {!isDirectCode && (
-                      <label className="field">
-                        <span>Administrator password</span>
-                        <div className="input-wrap has-eye">
-                          <Lock size={16} />
-                          <input
-                            type={showPassword ? 'text' : 'password'}
-                            value={password}
-                            onChange={e => setPassword(e.target.value)}
-                            placeholder="Enter your administrator password"
-                            required={!isDirectCode}
-                          />
-                          <button
-                            type="button"
-                            className="input-eye-btn"
-                            aria-label={showPassword ? 'Hide password' : 'Show password'}
-                            aria-pressed={showPassword}
-                            onClick={() => setShowPassword(!showPassword)}
-                          >
-                            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                          </button>
-                        </div>
-                      </label>
-                    )}
+                    <label className="field">
+                      <span>Administrator password</span>
+                      <div className="input-wrap has-eye">
+                        <Lock size={16} />
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          value={password}
+                          onChange={e => setPassword(e.target.value)}
+                          placeholder="Enter your administrator password"
+                          required
+                        />
+                        <button
+                          type="button"
+                          className="input-eye-btn"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          aria-pressed={showPassword}
+                          onClick={() => setShowPassword(!showPassword)}
+                        >
+                          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </label>
 
                     <button className="button primary full" type="submit" disabled={loading}>
-                      {loading ? 'Signing in…' : (isDirectStudent ? 'Direct Sign In as Student' : (isDirectAdmin ? 'Direct Sign In as Admin' : 'Continue'))} <ArrowRight size={17} />
+                      {loading ? 'Signing in…' : 'Continue'} <ArrowRight size={17} />
                     </button>
                   </>
                 ) : (

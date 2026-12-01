@@ -7,6 +7,8 @@ import { ProfileAvatar } from './ProfileAvatar.jsx';
 import { DEFAULT_ADMIN_AVATAR, DEFAULT_STUDENT_AVATAR } from './defaultAvatar.js';
 import { INITIAL_CERTIFICATES, generateCertificateSVG } from './defaultCertificates.js';
 import './styles.css';
+import { CourseAdminStudio } from './CourseAdminStudio.jsx';
+import { CareerAdminStudio } from './CareerAdminStudio.jsx';
 import {
   Pencil,
   Trash2,
@@ -117,6 +119,7 @@ if (typeof globalThis !== 'undefined') {
 // 1. ADMIN MANAGE COURSES (Minimal Design with Edit & Delete)
 // ========================================================
 export function AdminCoursesView({ state, setState, notify, navigate }) {
+  return <CourseAdminStudio state={state} setState={setState} notify={notify} navigate={navigate} />;
   const courses = state?.courses || [];
   const [search, setSearch] = useState('');
   const [modalMode, setModalMode] = useState(null); // 'add' | 'edit' | null
@@ -1086,6 +1089,7 @@ export function AdminCoursesView({ state, setState, notify, navigate }) {
 
 // =========================================================================
 export function AdminOpportunitiesView({ state, setState, notify, navigate }) {
+  return <CareerAdminStudio kind="opportunities" state={state} setState={setState} notify={notify} />;
   const opps = state?.opportunities || [];
   const [search, setSearch] = useState('');
   const [modalMode, setModalMode] = useState(null); // 'add' | 'edit' | null
@@ -1399,6 +1403,7 @@ export function AdminOpportunitiesView({ state, setState, notify, navigate }) {
 
 // =========================================================================
 export function AdminInternshipsView({ state, setState, notify, navigate }) {
+  return <CareerAdminStudio kind="internships" state={state} setState={setState} notify={notify} />;
   const interns = state?.internships || [];
   const [search, setSearch] = useState('');
   const [modalMode, setModalMode] = useState(null); // 'add' | 'edit' | null
@@ -1701,6 +1706,7 @@ export function AdminInternshipsView({ state, setState, notify, navigate }) {
 
 // =========================================================================
 export function AdminPlacementsView({ state, setState, notify, navigate }) {
+  return <CareerAdminStudio kind="placements" state={state} setState={setState} notify={notify} />;
   const placements = state?.placements || [];
   const [search, setSearch] = useState('');
   const [modalMode, setModalMode] = useState(null); // 'add' | 'edit' | null
@@ -2049,6 +2055,7 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
   const savingRef = useRef(false);
   const [search, setSearch] = useState('');
   const [modalMode, setModalMode] = useState(null); // 'add' | 'edit' | null
+  const [roleFilter, setRoleFilter] = useState('all'); // 'all' | 'main' | 'staff'
   const [activeAdmin, setActiveAdmin] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
@@ -2058,11 +2065,12 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
   const [phone, setPhone] = useState('');
   const [department, setDepartment] = useState('Career & Placement Cell');
   const [role, setRole] = useState('Placement Officer');
+  const [status, setStatus] = useState('active');
   const [password, setPassword] = useState('');
   const [permissions, setPermissions] = useState(['manage_students', 'manage_internships', 'manage_placements']);
 
   useEffect(() => {
-    fetch('/api/admins')
+    fetch('/api/admins', { credentials: 'same-origin' })
       .then(res => res.ok ? res.json() : null)
       .then(data => {
         if (Array.isArray(data) && data.length > 0) {
@@ -2084,6 +2092,7 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
     setPhone('');
     setDepartment('Career & Placement Cell');
     setRole('Placement Officer');
+    setStatus('active');
     setPassword('');
     setShowPassword(false);
     setFormError('');
@@ -2100,6 +2109,7 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
     setPhone(admin.phone || '');
     setDepartment(admin.department || 'Career & Placement Cell');
     setRole(admin.role || 'Placement Officer');
+    setStatus(admin.status || 'active');
     setPassword('');
     setPermissions(Array.isArray(admin.permissions) ? admin.permissions : []);
     setModalMode('edit');
@@ -2177,6 +2187,12 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
       return;
     }
 
+    if (modalMode === 'edit' && password.trim() && passwordError(password)) {
+      setFormError(PASSWORD_HINT);
+      notify?.(PASSWORD_HINT);
+      return;
+    }
+
     if (modalMode === 'add') {
       try {
         const data = await requestJson('/api/admins', {
@@ -2214,7 +2230,9 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
         phone: cleanPhone || activeAdmin.phone,
         department: department.trim(),
         role: role.trim(),
-        permissions: isMain ? activeAdmin.permissions : permissions
+        status: isMain ? 'active' : status,
+        permissions: isMain ? activeAdmin.permissions : permissions,
+        ...(password.trim() ? { password } : {})
       };
 
       try {
@@ -2284,23 +2302,31 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
     setDeleteTarget(null);
   };
 
+  const mainAdminCount = useMemo(() => admins.filter(a => isMainAdminAccount(a)).length, [admins]);
+  const staffAdminCount = admins.length - mainAdminCount;
+
   const filtered = useMemo(() => {
     return admins.filter(a => {
+      const isMain = isMainAdminAccount(a);
+      if (roleFilter === 'main' && !isMain) return false;
+      if (roleFilter === 'staff' && isMain) return false;
       return !search.trim() ||
         a.name.toLowerCase().includes(search.toLowerCase()) ||
         (a.email && a.email.toLowerCase().includes(search.toLowerCase())) ||
+        (a.department && a.department.toLowerCase().includes(search.toLowerCase())) ||
         (a.role && a.role.toLowerCase().includes(search.toLowerCase()));
     });
-  }, [admins, search]);
+  }, [admins, search, roleFilter]);
 
   return (
-    <div className="minimal-admin-container">
-      <div className="minimal-admin-header">
+    <div className="minimal-admin-container" style={{ maxWidth: 1200, margin: '0 auto' }}>
+      <div className="minimal-admin-header" style={{ marginBottom: 18 }}>
         <div>
+          <span className="pp-eyebrow">ACCESS CONTROL</span>
           <h2 className="minimal-admin-title">Administrators</h2>
           <p className="minimal-admin-subtitle">Manage staff administrators and module permissions.</p>
         </div>
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
           <div className="minimal-search-box">
             <Search size={14} />
             <input
@@ -2309,58 +2335,113 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
-            {search && <button onClick={() => setSearch('')}><X size={12} /></button>}
+            {search && <button type="button" onClick={() => setSearch('')}><X size={12} /></button>}
           </div>
-          {isCurrentUserMainAdmin && <button type="button" onClick={openAddModal} className="minimal-admin-btn-primary">
-            <UserPlus size={15} /> Add Administrator
-          </button>}
+          {isCurrentUserMainAdmin && (
+            <button type="button" onClick={openAddModal} className="minimal-admin-btn-primary">
+              <UserPlus size={15} /> Add Administrator
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="minimal-items-list">
-        {filtered.length > 0 ? (
-          filtered.map(admin => {
+      {/* Minimal Summary KPI Tiles */}
+      <div className="admin-kpi-grid">
+        <button
+          type="button"
+          onClick={() => setRoleFilter('all')}
+          className={`admin-kpi-tile ${roleFilter === 'all' ? 'is-active' : ''}`}
+        >
+          <span className="admin-kpi-label">Total Admins</span>
+          <strong className="admin-kpi-val">{admins.length}</strong>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setRoleFilter(prev => prev === 'main' ? 'all' : 'main')}
+          className={`admin-kpi-tile ${roleFilter === 'main' ? 'is-active' : ''}`}
+        >
+          <span className="admin-kpi-label">Main Admins</span>
+          <strong className="admin-kpi-val">{mainAdminCount}</strong>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setRoleFilter(prev => prev === 'staff' ? 'all' : 'staff')}
+          className={`admin-kpi-tile ${roleFilter === 'staff' ? 'is-active' : ''}`}
+        >
+          <span className="admin-kpi-label">Staff Admins</span>
+          <strong className="admin-kpi-val">{staffAdminCount}</strong>
+        </button>
+
+        <div className="admin-kpi-tile">
+          <span className="admin-kpi-label">Permission Modules</span>
+          <strong className="admin-kpi-val">{PERMISSION_MODULES.length}</strong>
+        </div>
+      </div>
+
+      {/* Administrator Tiles Grid */}
+      {filtered.length > 0 ? (
+        <div className="admin-tiles-grid">
+          {filtered.map(admin => {
             const isMain = isMainAdminAccount(admin);
             const adminPerms = Array.isArray(admin.permissions) ? admin.permissions : [];
+            const activePermCount = isMain
+              ? PERMISSION_MODULES.length
+              : PERMISSION_MODULES.filter(pm => adminPerms.includes(pm.key)).length;
 
             return (
-              <div key={admin.id} className="minimal-item-row" style={{ alignItems: 'flex-start' }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', flex: 1, minWidth: 0 }}>
-                  <ProfileAvatar
-                    src={admin.avatar || DEFAULT_ADMIN_AVATAR}
-                    name={admin.name}
-                    alt={admin.name}
-                    className="admin-avatar"
-                    style={{
-                      width: '40px',
-                      height: '40px',
-                      borderRadius: '50%',
-                      objectFit: 'cover',
-                      border: '1.5px solid #e5e7eb',
-                      flexShrink: 0
-                    }}
-                  />
-                  <div className="minimal-item-info">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <h4 className="minimal-item-title">{admin.name}</h4>
+              <div key={admin.id} className="admin-tile-card">
+                {/* Tile Top: Avatar + Name + Role & Status */}
+                <div className="admin-tile-head">
+                  <div className="admin-tile-identity">
+                    <ProfileAvatar
+                      src={admin.avatar || DEFAULT_ADMIN_AVATAR}
+                      name={admin.name}
+                      alt={admin.name}
+                      className="admin-avatar"
+                      style={{
+                        width: '40px',
+                        height: '40px',
+                        borderRadius: '50%',
+                        objectFit: 'cover',
+                        border: '1px solid #dfe8ea',
+                        flexShrink: 0
+                      }}
+                    />
+                    <div style={{ minWidth: 0 }}>
+                      <h4 className="admin-tile-name">{admin.name}</h4>
+                      <span className="admin-tile-dept">{admin.department || 'Placement Cell'}</span>
+                    </div>
+                  </div>
+                  <div className="admin-tile-badges">
                     {isMain ? (
                       <span className="minimal-badge-root">Main Admin</span>
                     ) : (
                       <span className="minimal-badge-role">{admin.role || 'Admin'}</span>
                     )}
+                    <span className={`admin-tile-status ${admin.status === 'suspended' ? 'is-suspended' : ''}`}>
+                      <span className="admin-tile-status-dot" />
+                      <span>{admin.status === 'suspended' ? 'Suspended' : 'Active'}</span>
+                    </span>
                   </div>
+                </div>
 
-                  <div className="minimal-item-meta" style={{ marginTop: '4px' }}>
-                    <span>{admin.email}</span>
-                    <span>•</span>
-                    <span>{admin.phone}</span>
-                    <span>•</span>
-                    <span>{admin.department || 'Placement Cell'}</span>
+                {/* Compact Contact Strip */}
+                <div className="admin-tile-contact">
+                  <span title={admin.email}>{admin.email}</span>
+                  <span style={{ color: '#6b7d8f', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                    {admin.phone || '—'}
+                  </span>
+                </div>
+
+                {/* Permissions Chips */}
+                <div style={{ flex: 1 }}>
+                  <div className="admin-tile-perms-head">
+                    <span className="admin-tile-perms-label">Permissions</span>
+                    <span className="admin-tile-perms-count">{activePermCount}/{PERMISSION_MODULES.length}</span>
                   </div>
-
-                  {/* Clean Minimal Permissions Toggles */}
-                  <div className="minimal-perm-strip">
-                    <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Permissions:</span>
+                  <div className="minimal-perm-strip" style={{ marginTop: 0 }}>
                     {PERMISSION_MODULES.map(pm => {
                       const isOn = isMain ? true : adminPerms.includes(pm.key);
                       return (
@@ -2378,111 +2459,140 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
                       );
                     })}
                   </div>
-                  </div>
                 </div>
 
-                {isCurrentUserMainAdmin && <div className="minimal-item-actions">
-                  <button
-                    onClick={() => openEditModal(admin)}
-                    className="minimal-btn-action edit"
-                    title="Edit Administrator"
-                  >
-                    <Pencil size={14} />
-                    <span>Edit</span>
-                  </button>
-
-                  {isMain ? (
-                    <span className="minimal-btn-locked" title="The Main Administrator cannot be deleted">
-                      <Lock size={13} />
-                      <span>Protected</span>
-                    </span>
-                  ) : (
+                {/* Tile Footer Actions */}
+                {isCurrentUserMainAdmin && (
+                  <div className="admin-tile-footer">
                     <button
-                      onClick={() => setDeleteTarget(admin)}
-                      className="minimal-btn-action delete"
-                      title="Delete Administrator"
+                      type="button"
+                      onClick={() => openEditModal(admin)}
+                      className="minimal-btn-action edit"
+                      title="Edit Administrator"
                     >
-                      <Trash2 size={14} />
-                      <span>Delete</span>
+                      <Pencil size={14} />
+                      <span>Edit</span>
                     </button>
-                  )}
-                </div>}
+
+                    {isMain ? (
+                      <span className="minimal-btn-locked" title="The Main Administrator cannot be deleted">
+                        <Lock size={13} />
+                        <span>Protected</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(admin)}
+                        className="minimal-btn-action delete"
+                        title="Delete Administrator"
+                      >
+                        <Trash2 size={14} />
+                        <span>Delete</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             );
-          })
-        ) : (
-          <div className="minimal-empty-state">No administrators found.</div>
-        )}
-      </div>
+          })}
+        </div>
+      ) : (
+        <div className="minimal-empty-state">No administrators found.</div>
+      )}
 
       {/* Modal: Add / Edit Administrator */}
       {modalMode && (
-        <div className="minimal-modal-backdrop">
-          <div className="minimal-modal-dialog" role="dialog" aria-modal="true" aria-label="Administrator details" onClick={e => e.stopPropagation()}>
-            <div className="minimal-modal-header">
-              <h3>{modalMode === 'add' ? 'Add Administrator' : 'Edit Administrator'}</h3>
-              <button className="minimal-close-btn" onClick={closeModal}><X size={16} /></button>
+        <div className="minimal-modal-backdrop" onClick={closeModal}>
+          <div className="minimal-modal-dialog admin-minimal-modal" role="dialog" aria-modal="true" aria-label="Administrator details" onClick={e => e.stopPropagation()}>
+            <div className="minimal-modal-header" style={{ padding: '16px 20px', borderBottom: '1px solid #dfe8ea' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 700, color: '#17324d' }}>
+                  {modalMode === 'add' ? 'Add Administrator' : 'Edit Administrator'}
+                </h3>
+                <span style={{ display: 'block', fontSize: '12px', color: '#6b7d8f', marginTop: '2px' }}>
+                  {modalMode === 'add' ? 'Create a staff account and assign module permissions.' : 'Update administrator profile, status, or permissions.'}
+                </span>
+              </div>
+              <button type="button" className="minimal-close-btn" onClick={closeModal}><X size={16} /></button>
             </div>
             <form onSubmit={handleSave}>
-              {formError && <p role="alert" className="admin-form-error">{formError}</p>}
-              <div className="minimal-modal-body">
-                <div className="minimal-form-group">
-                  <label>Full Name *</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Prof. Vikram Joshi"
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                    required
-                  />
+              {formError && <p role="alert" className="admin-form-error" style={{ margin: '12px 20px 0' }}>{formError}</p>}
+              <div className="minimal-modal-body" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div className="admin-modal-grid">
+                  <div className="minimal-form-group" style={{ marginBottom: 0 }}>
+                    <label>Full Name *</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Prof. Vikram Joshi"
+                      value={name}
+                      onChange={e => setName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="minimal-form-group" style={{ marginBottom: 0 }}>
+                    <label>Role</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Placement Officer"
+                      value={role}
+                      onChange={e => setRole(e.target.value)}
+                    />
+                  </div>
                 </div>
-                <div className="minimal-form-group">
-                  <label>Email *</label>
-                  <input
-                    type="email"
-                    placeholder="e.g. vikram.joshi@podar.edu"
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    required
-                  />
+
+                <div className="admin-modal-grid">
+                  <div className="minimal-form-group" style={{ marginBottom: 0 }}>
+                    <label>Email *</label>
+                    <input
+                      type="email"
+                      placeholder="e.g. vikram.joshi@podar.edu"
+                      value={email}
+                      onChange={e => setEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="minimal-form-group" style={{ marginBottom: 0 }}>
+                    <label>Mobile (10 Digits) *</label>
+                    <input
+                      type="tel"
+                      placeholder="e.g. 9812345678"
+                      value={phone}
+                      maxLength={10}
+                      onChange={e => setPhone(e.target.value.replace(/\D/g, ''))}
+                    />
+                  </div>
                 </div>
-                <div className="minimal-form-group">
-                  <label>Mobile Number (10 Digits) *</label>
-                  <input
-                    type="tel"
-                    placeholder="e.g. 9812345678"
-                    value={phone}
-                    maxLength={10}
-                    onChange={e => setPhone(e.target.value.replace(/\D/g, ''))}
-                  />
+
+                <div className="admin-modal-grid">
+                  <div className="minimal-form-group" style={{ marginBottom: 0, gridColumn: modalMode === 'edit' && !(activeAdmin && isMainAdminAccount(activeAdmin)) ? 'auto' : '1 / -1' }}>
+                    <label>Department</label>
+                    <select value={department} onChange={e => setDepartment(e.target.value)}>
+                      <option value="Career & Placement Cell">Career & Placement Cell</option>
+                      <option value="Academics & Curriculum">Academics & Curriculum</option>
+                      <option value="Student Affairs">Student Affairs</option>
+                      <option value="Dean Office">Dean Office</option>
+                    </select>
+                  </div>
+                  {modalMode === 'edit' && !(activeAdmin && isMainAdminAccount(activeAdmin)) && (
+                    <div className="minimal-form-group" style={{ marginBottom: 0 }}>
+                      <label>Account Status</label>
+                      <select value={status} onChange={e => setStatus(e.target.value)}>
+                        <option value="active">Active</option>
+                        <option value="suspended">Suspended</option>
+                      </select>
+                    </div>
+                  )}
                 </div>
-                <div className="minimal-form-group">
-                  <label>Department</label>
-                  <select value={department} onChange={e => setDepartment(e.target.value)}>
-                    <option value="Career & Placement Cell">Career & Placement Cell</option>
-                    <option value="Academics & Curriculum">Academics & Curriculum</option>
-                    <option value="Student Affairs">Student Affairs</option>
-                    <option value="Dean Office">Dean Office</option>
-                  </select>
-                </div>
-                <div className="minimal-form-group">
-                  <label>Role</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Placement Officer"
-                    value={role}
-                    onChange={e => setRole(e.target.value)}
-                  />
-                </div>
-                {modalMode === 'add' && (
-                  <div className="minimal-form-group">
-                    <label>Password *</label>
+
+                {(modalMode === 'add' || modalMode === 'edit') && (
+                  <div className="minimal-form-group" style={{ marginBottom: 0 }}>
+                    <label>{modalMode === 'add' ? 'Password *' : 'New Password (optional)'}</label>
                     <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                       <input
                         type={showPassword ? 'text' : 'password'}
-                        required
+                        required={modalMode === 'add'}
                         autoComplete="new-password"
-                        placeholder="Create a strong password"
+                        placeholder={modalMode === 'add' ? 'Create a strong password' : 'Leave blank to keep current password'}
                         value={password}
                         onChange={e => setPassword(e.target.value)}
                         style={{ paddingRight: '40px' }}
@@ -2495,7 +2605,7 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
                           right: '10px',
                           background: 'none',
                           border: 'none',
-                          color: '#6b7280',
+                          color: '#6b7d8f',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
@@ -2506,7 +2616,7 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
-                    <small style={{ display: 'block', fontSize: '11.5px', color: '#6b7280', marginTop: '4px', lineHeight: 1.4 }}>
+                    <small style={{ display: 'block', fontSize: '11px', color: '#6b7d8f', marginTop: '4px', lineHeight: 1.4 }}>
                       {PASSWORD_HINT}
                     </small>
                   </div>
@@ -2514,8 +2624,8 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
 
                 {/* Permissions Toggles in Modal */}
                 {!(activeAdmin && isMainAdminAccount(activeAdmin)) && (
-                  <div className="minimal-form-group">
-                    <label>Module Permissions:</label>
+                  <div className="minimal-form-group" style={{ marginBottom: 0, paddingTop: '6px', borderTop: '1px solid #eef3f5' }}>
+                    <label>Module Permissions</label>
                     <div className="minimal-perm-strip" style={{ marginTop: '6px' }}>
                       {PERMISSION_MODULES.map(pm => {
                         const isChecked = permissions.includes(pm.key);
@@ -2536,12 +2646,7 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
                 )}
               </div>
 
-              <div className="minimal-modal-footer" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '10px' }}>
-                {formError && (
-                  <span style={{ color: '#dc2626', fontSize: '12px', marginRight: 'auto', fontWeight: 500, maxWidth: '60%', lineHeight: 1.3 }}>
-                    {formError}
-                  </span>
-                )}
+              <div className="minimal-modal-footer" style={{ padding: '14px 20px', borderTop: '1px solid #dfe8ea', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '10px' }}>
                 <button type="button" className="minimal-btn-secondary" onClick={closeModal}>
                   Cancel
                 </button>
@@ -2556,7 +2661,7 @@ export function AdminUserManagementView({ state, setState, session, notify, navi
 
       {/* Delete Admin Confirmation Modal */}
       {deleteTarget && (
-        <div className="minimal-modal-backdrop">
+        <div className="minimal-modal-backdrop" onClick={() => setDeleteTarget(null)}>
           <div className="minimal-modal-dialog small" onClick={e => e.stopPropagation()}>
             <div className="minimal-modal-header">
               <h3>Delete Administrator</h3>
@@ -2605,7 +2710,7 @@ export function AdminCertificatesView({ state, setState, session, notify, naviga
 
   // Sync with API on mount
   useEffect(() => {
-    fetch('/api/certificates')
+    fetch('/api/certificates', { credentials: 'same-origin' })
       .then(res => res.ok ? res.json() : null)
       .then(data => {
         if (Array.isArray(data) && data.length > 0) {
@@ -2806,328 +2911,197 @@ export function AdminCertificatesView({ state, setState, session, notify, naviga
   };
 
   return (
-    <div className="minimal-admin-container">
+    <div className="minimal-admin-container" style={{ maxWidth: 1200, margin: '0 auto' }}>
       {/* 1. Header */}
-      <div className="minimal-admin-header">
+      <div className="minimal-admin-header" style={{ marginBottom: 18 }}>
         <div>
-          <span className="minimal-admin-eyebrow">ACADEMIC CREDENTIAL GOVERNANCE</span>
-          <h1 className="minimal-admin-title">Student Certificates Management</h1>
-          <p className="minimal-admin-subtitle">
-            Verify student-submitted professional credentials, review credential authentications, and award verified badges &amp; P-CARE employability score points.
-          </p>
+          <span className="pp-eyebrow">CREDENTIAL GOVERNANCE</span>
+          <h2 className="minimal-admin-title">Certificates</h2>
+          <p className="minimal-admin-subtitle">Review, verify, and manage student-submitted credentials.</p>
         </div>
       </div>
 
-      {/* 2. Key Metrics Bar */}
-      <div className="minimal-stats-grid" style={{ marginBottom: '24px' }}>
-        <div className="minimal-stat-card">
-          <div className="minimal-stat-icon-wrap" style={{ background: '#f1f5f9', color: '#0f172a' }}>
-            <FileText size={20} />
-          </div>
-          <div className="minimal-stat-meta">
-            <span className="minimal-stat-label">Total Submissions</span>
-            <strong className="minimal-stat-val">{totalCount}</strong>
-          </div>
+      {/* 2. 4 Clickable Minimal KPI Tiles */}
+      <div className="admin-kpi-grid">
+        <button
+          type="button"
+          onClick={() => setActiveFilter('all')}
+          className={`admin-kpi-tile ${activeFilter === 'all' ? 'is-active' : ''}`}
+        >
+          <span className="admin-kpi-label">Total Submissions</span>
+          <strong className="admin-kpi-val">{totalCount}</strong>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveFilter('pending')}
+          className={`admin-kpi-tile ${activeFilter === 'pending' ? 'is-active' : ''}`}
+        >
+          <span className="admin-kpi-label">Pending Review</span>
+          <strong className="admin-kpi-val" style={{ color: pendingCount > 0 ? '#d97706' : '#17324d' }}>{pendingCount}</strong>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveFilter('verified')}
+          className={`admin-kpi-tile ${activeFilter === 'verified' ? 'is-active' : ''}`}
+        >
+          <span className="admin-kpi-label">Verified Credentials</span>
+          <strong className="admin-kpi-val" style={{ color: '#059669' }}>{verifiedCount}</strong>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveFilter('rejected')}
+          className={`admin-kpi-tile ${activeFilter === 'rejected' ? 'is-active' : ''}`}
+        >
+          <span className="admin-kpi-label">Rejected</span>
+          <strong className="admin-kpi-val" style={{ color: rejectedCount > 0 ? '#b91c1c' : '#17324d' }}>{rejectedCount}</strong>
+        </button>
+      </div>
+
+      {/* 3. Filter & Search Bar */}
+      <div className="cas-filter-bar" style={{ marginBottom: 16 }}>
+        <div className="cas-search-wrap" style={{ maxWidth: 280 }}>
+          <Search size={14} strokeWidth={1.5} />
+          <input
+            type="text"
+            className="cas-input"
+            placeholder="Search student, title, code..."
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+          />
         </div>
 
-        <div className="minimal-stat-card">
-          <div className="minimal-stat-icon-wrap" style={{ background: '#fef3c7', color: '#d97706' }}>
-            <Clock size={20} />
-          </div>
-          <div className="minimal-stat-meta">
-            <span className="minimal-stat-label">Pending Verification</span>
-            <strong className="minimal-stat-val" style={{ color: pendingCount > 0 ? '#d97706' : '#0f172a' }}>
-              {pendingCount}
-            </strong>
-          </div>
-        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <select
+            className="cas-select"
+            style={{ width: 'auto', minWidth: 130 }}
+            value={courseFilter}
+            onChange={e => setCourseFilter(e.target.value)}
+            aria-label="Filter by student course"
+          >
+            <option value="all">All Courses</option>
+            {ACADEMIC_COURSES.map(course => <option key={course} value={course}>{course}</option>)}
+          </select>
 
-        <div className="minimal-stat-card">
-          <div className="minimal-stat-icon-wrap" style={{ background: '#dcfce7', color: '#16a34a' }}>
-            <ShieldCheck size={20} />
-          </div>
-          <div className="minimal-stat-meta">
-            <span className="minimal-stat-label">Verified Credentials</span>
-            <strong className="minimal-stat-val" style={{ color: '#16a34a' }}>{verifiedCount}</strong>
-          </div>
-        </div>
-
-        <div className="minimal-stat-card">
-          <div className="minimal-stat-icon-wrap" style={{ background: '#ede9fe', color: '#7c3aed' }}>
-            <Users size={20} />
-          </div>
-          <div className="minimal-stat-meta">
-            <span className="minimal-stat-label">Certified Students</span>
-            <strong className="minimal-stat-val">{uniqueStudentsCertified}</strong>
-          </div>
+          <select
+            className="cas-select"
+            style={{ width: 'auto', minWidth: 140 }}
+            value={sortOrder}
+            onChange={e => setSortOrder(e.target.value)}
+            aria-label="Sort certificates"
+          >
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="student-az">Student (A-Z)</option>
+            <option value="course-az">Course (A-Z)</option>
+          </select>
         </div>
       </div>
 
-      {/* 3. Controls & Filter Bar */}
-      <div className="minimal-admin-panel" style={{ padding: '16px 20px', marginBottom: '20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
-          {/* Filter Tabs */}
-          <div className="admin-cert-tabs">
-            <button
-              type="button"
-              className={`admin-cert-tab-btn ${activeFilter === 'all' ? 'is-active' : ''}`}
-              onClick={() => setActiveFilter('all')}
-            >
-              <span>All</span>
-              <span className="admin-cert-tab-badge">{totalCount}</span>
-            </button>
-            <button
-              type="button"
-              className={`admin-cert-tab-btn ${activeFilter === 'pending' ? 'is-active' : ''}`}
-              onClick={() => setActiveFilter('pending')}
-            >
-              <span>Pending</span>
-              {pendingCount > 0 && <span className="admin-cert-tab-badge alert">{pendingCount}</span>}
-            </button>
-            <button
-              type="button"
-              className={`admin-cert-tab-btn ${activeFilter === 'verified' ? 'is-active' : ''}`}
-              onClick={() => setActiveFilter('verified')}
-            >
-              <span>Verified</span>
-              <span className="admin-cert-tab-badge success">{verifiedCount}</span>
-            </button>
-            <button
-              type="button"
-              className={`admin-cert-tab-btn ${activeFilter === 'rejected' ? 'is-active' : ''}`}
-              onClick={() => setActiveFilter('rejected')}
-            >
-              <span>Rejected</span>
-              <span className="admin-cert-tab-badge">{rejectedCount}</span>
-            </button>
-          </div>
-
-          {/* Course Filter, Sort Order & Search */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: 1, justifyContent: 'flex-end' }}>
-            <select
-              className="minimal-table-filter-select"
-              value={courseFilter}
-              onChange={e => setCourseFilter(e.target.value)}
-              title="Filter by student course"
-              style={{ minWidth: '130px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', background: '#ffffff' }}
-            >
-              <option value="all">All Courses</option>
-              {ACADEMIC_COURSES.map(course => <option key={course} value={course}>{course}</option>)}
-            </select>
-
-            <select
-              className="minimal-table-filter-select"
-              value={sortOrder}
-              onChange={e => setSortOrder(e.target.value)}
-              title="Sort certificates"
-              style={{ minWidth: '150px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', background: '#ffffff' }}
-            >
-              <option value="newest">Newest First</option>
-              <option value="oldest">Oldest First</option>
-              <option value="student-az">Student (A-Z)</option>
-              <option value="course-az">Course (A-Z)</option>
-            </select>
-
-            {/* Search Box */}
-            <div className="minimal-search-box" style={{ maxWidth: '280px', width: '100%', margin: 0 }}>
-              <Search size={16} className="search-icon" />
-              <input
-                type="text"
-                placeholder="Search student, course, code..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-              />
-              {searchQuery && (
-                <button className="clear-search-btn" onClick={() => setSearchQuery('')}>
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Certificate Cards List */}
-      <div className="minimal-admin-panel" style={{ padding: '0' }}>
+      {/* 4. Minimal Certificates Table */}
+      <div className="cas-table-card">
         {filteredCertificates.length > 0 ? (
-          <div className="admin-cert-list">
-            {filteredCertificates.map(cert => {
-              const isVerified = cert.status === 'verified';
-              const isPending = cert.status === 'pending';
-              const isRejected = cert.status === 'rejected';
+          <table className="cas-table cas-tabular">
+            <thead>
+              <tr>
+                <th>Certificate</th>
+                <th>Student</th>
+                <th>Credential / Code</th>
+                <th>Issue Date</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredCertificates.map(cert => {
+                const isVerified = cert.status === 'verified';
+                const isPending = cert.status === 'pending';
+                const isRejected = cert.status === 'rejected';
+                const dotClass = isVerified ? 'cas-dot-emerald' : isPending ? 'cas-dot-amber' : 'cas-dot-zinc';
+                const statusLabel = isVerified ? 'Verified' : isPending ? 'Pending' : 'Rejected';
 
-              return (
-                <div key={cert.id} className={`admin-cert-row ${cert.status}`}>
-                  {/* Certificate Thumbnail Preview */}
-                  <div
-                    className="admin-cert-thumb-box"
-                    onClick={() => setSelectedCert(cert)}
-                    title="Click to inspect full certificate"
-                  >
-                    {(cert.certificateImg || cert.fileData) ? (
-                      <img src={cert.certificateImg || cert.fileData} alt={cert.programTitle} className="admin-cert-thumb-img" />
-                    ) : (
-                      <div className="admin-cert-fallback-thumb">
-                        <Award size={28} color="#0d9488" />
-                      </div>
-                    )}
-                    <div className="admin-cert-thumb-hover">
-                      <Eye size={18} color="#ffffff" />
-                      <span>Inspect</span>
-                    </div>
-                  </div>
-
-                  {/* Certificate Details */}
-                  <div className="admin-cert-details">
-                    <div className="admin-cert-header-line">
-                      <h3 className="admin-cert-title" onClick={() => setSelectedCert(cert)}>
-                        {cert.programTitle}
-                      </h3>
-                      {isVerified ? (
-                        <span className="admin-status-badge verified">
-                          <ShieldCheck size={13} />
-                          <span>Verified</span>
-                        </span>
-                      ) : isPending ? (
-                        <span className="admin-status-badge pending">
-                          <Clock size={13} />
-                          <span>Pending Review</span>
-                        </span>
-                      ) : (
-                        <span className="admin-status-badge rejected">
-                          <AlertTriangle size={13} />
-                          <span>Rejected</span>
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="admin-cert-meta-grid">
-                      <div className="admin-cert-meta-item">
-                        <span className="meta-lbl">Student:</span>
-                        <strong className="meta-val">{cert.studentName}</strong>
-                        {(cert.course || cert.studentCourse || cert.studentDepartment) && (
-                          <span className="minimal-badge info" style={{ marginLeft: '6px', fontSize: '11px', padding: '2px 7px', background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}>
-                            {cert.course || cert.studentCourse || cert.studentDepartment}
-                          </span>
+                return (
+                  <tr key={cert.id}>
+                    <td>
+                      <div className="cas-course-cell" style={{ cursor: 'pointer' }} onClick={() => setSelectedCert(cert)}>
+                        {(cert.certificateImg || cert.fileData) ? (
+                          <img className="cas-thumb" src={cert.certificateImg || cert.fileData} alt="" />
+                        ) : (
+                          <div className="cas-thumb" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cas-muted)' }}>
+                            <Award size={16} strokeWidth={1.5} />
+                          </div>
                         )}
+                        <div>
+                          <span className="cas-course-title">{cert.programTitle}</span>
+                          <span className="cas-course-sub">{cert.issuer || 'Academic Partner'}</span>
+                        </div>
                       </div>
-
-                      <div className="admin-cert-meta-item">
-                        <span className="meta-lbl">Issuer:</span>
-                        <span className="meta-val">{cert.issuer || 'Academic Partner'}</span>
-                      </div>
-
-                      <div className="admin-cert-meta-item">
-                        <span className="meta-lbl">Credential ID:</span>
-                        <code className="meta-code">{cert.credentialId || 'N/A'}</code>
-                      </div>
-
-                      <div className="admin-cert-meta-item">
-                        <span className="meta-lbl">Issue Date:</span>
-                        <span className="meta-val">{formatAdminDate(cert.issueDate)}</span>
-                      </div>
-
+                    </td>
+                    <td>
+                      <span className="cas-course-title">{cert.studentName}</span>
+                      {(cert.course || cert.studentCourse || cert.studentDepartment) && (
+                        <span className="cas-course-sub">{cert.course || cert.studentCourse || cert.studentDepartment}</span>
+                      )}
+                    </td>
+                    <td>
+                      <span className="cas-course-title" style={{ fontFamily: 'monospace', fontSize: 12 }}>
+                        {cert.credentialId || '—'}
+                      </span>
                       {cert.verificationCode && (
-                        <div className="admin-cert-meta-item">
-                          <span className="meta-lbl">Official Code:</span>
-                          <code className="meta-code highlight">{cert.verificationCode}</code>
-                        </div>
+                        <span className="cas-course-sub" style={{ color: '#059669' }}>{cert.verificationCode}</span>
                       )}
-
-                      {cert.verifiedBy && (
-                        <div className="admin-cert-meta-item">
-                          <span className="meta-lbl">Verified By:</span>
-                          <span className="meta-val">{cert.verifiedBy}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {cert.adminRemarks && (
-                      <div className="admin-cert-remarks-box">
-                        <span className="remarks-lbl">Admin Remarks:</span>
-                        <span className="remarks-text">{cert.adminRemarks}</span>
+                    </td>
+                    <td>{formatAdminDate(cert.issueDate)}</td>
+                    <td>
+                      <span className="cas-status-pill">
+                        <span className={`cas-dot ${dotClass}`} />
+                        <span>{statusLabel}</span>
+                      </span>
+                    </td>
+                    <td>
+                      <div className="cas-row-actions">
+                        {!isVerified && (
+                          <button type="button" className="cas-btn cas-btn-sm cas-btn-primary" onClick={() => handleApprove(cert)} title="Approve & Verify">
+                            <Check size={13} strokeWidth={1.5} />
+                            <span>Approve</span>
+                          </button>
+                        )}
+                        {!isRejected && (
+                          <button type="button" className="cas-btn cas-btn-sm" onClick={() => openRejectModal(cert)} title="Reject">
+                            Reject
+                          </button>
+                        )}
+                        <button type="button" className="cas-btn cas-btn-sm" onClick={() => setSelectedCert(cert)} title="Inspect">
+                          <Eye size={13} strokeWidth={1.5} />
+                        </button>
+                        {cert.fileData && (
+                          <a href={cert.fileData} download={cert.fileName || 'certificate.svg'} className="cas-btn cas-btn-sm" title="Download" style={{ textDecoration: 'none' }}>
+                            <Download size={13} strokeWidth={1.5} />
+                          </a>
+                        )}
+                        <button type="button" className="cas-btn cas-btn-sm cas-btn-danger" onClick={() => setDeleteTarget(cert)} title="Delete">
+                          <Trash2 size={13} strokeWidth={1.5} />
+                        </button>
                       </div>
-                    )}
-                  </div>
-
-                  {/* Actions Column */}
-                  <div className="admin-cert-actions">
-                    {/* Approve / Verify Button */}
-                    {!isVerified && (
-                      <button
-                        type="button"
-                        className="minimal-btn-action approve"
-                        onClick={() => handleApprove(cert)}
-                        title="Approve and issue verification code"
-                      >
-                        <Check size={14} />
-                        <span>Approve</span>
-                      </button>
-                    )}
-
-                    {/* Reject Button */}
-                    {!isRejected && (
-                      <button
-                        type="button"
-                        className="minimal-btn-action reject"
-                        onClick={() => openRejectModal(cert)}
-                        title="Reject submission with remarks"
-                      >
-                        <X size={14} />
-                        <span>Reject</span>
-                      </button>
-                    )}
-
-                    {/* Inspect Full Certificate */}
-                    <button
-                      type="button"
-                      className="minimal-btn-action inspect"
-                      onClick={() => setSelectedCert(cert)}
-                      title="Inspect certificate document"
-                    >
-                      <Eye size={14} />
-                      <span>Inspect</span>
-                    </button>
-
-                    {/* Download File */}
-                    {cert.fileData && (
-                      <a
-                        href={cert.fileData}
-                        download={cert.fileName || 'certificate.svg'}
-                        className="minimal-btn-action download"
-                        title="Download certificate file"
-                      >
-                        <Download size={14} />
-                        <span>Download</span>
-                      </a>
-                    )}
-
-                    {/* Delete Certificate */}
-                    <button
-                      type="button"
-                      className="minimal-btn-action delete"
-                      onClick={() => setDeleteTarget(cert)}
-                      title="Permanently delete certificate"
-                    >
-                      <Trash2 size={14} />
-                      <span>Delete</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         ) : (
-          <div className="minimal-empty-state">
-            <Award size={42} color="#94a3b8" />
-            <h3>No certificates found</h3>
-            <p>
+          <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--cas-muted)' }}>
+            <Award size={32} strokeWidth={1.5} style={{ marginBottom: 8, opacity: 0.6 }} />
+            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--cas-ink)', marginBottom: 4 }}>No certificates found</div>
+            <div style={{ fontSize: 12.5 }}>
               {searchQuery
-                ? `No certificates matched "${searchQuery}". Try a different keyword.`
+                ? `No certificates matched "${searchQuery}".`
                 : activeFilter !== 'all'
-                ? `There are currently no certificates in "${activeFilter}" status.`
+                ? `No certificates in "${activeFilter}" status.`
                 : 'No certificates submitted by students yet.'}
-            </p>
+            </div>
           </div>
         )}
       </div>
@@ -3382,7 +3356,7 @@ export function AdminStudentDirectoryView({ state, setState, session, notify, na
 
   // Sync live students from MySQL on component mount
   useEffect(() => {
-    fetch('/api/students')
+    fetch('/api/students', { credentials: 'same-origin' })
       .then(res => res.ok ? res.json() : null)
       .then(list => {
         if (Array.isArray(list)) {
@@ -3477,15 +3451,17 @@ export function AdminStudentDirectoryView({ state, setState, session, notify, na
         throw new Error('The uploaded spreadsheet contains no data rows.');
       }
 
-      const parsedStudents = jsonRows.map(row => {
-        const fields = Object.fromEntries(Object.entries(row).map(([key, value]) => [
-          key.toLowerCase().replace(/[^a-z]/g, ''), String(value ?? '').trim()
-        ]));
-        return {
-          name: fields.studentname || fields.fullname || fields.name || '',
-          email: fields.email || fields.emailaddress || fields.studentemail || fields.emailid || ''
-        };
-      });
+      const parsedStudents = jsonRows
+        .map(row => {
+          const fields = Object.fromEntries(Object.entries(row).map(([key, value]) => [
+            key.toLowerCase().replace(/[^a-z]/g, ''), String(value ?? '').trim()
+          ]));
+          return {
+            name: fields.studentname || fields.fullname || fields.name || fields.student || '',
+            email: fields.email || fields.emailaddress || fields.studentemail || fields.emailid || fields.mail || ''
+          };
+        })
+        .filter(row => row.name || row.email);
 
       // Send to server
       const resData = await requestJson('/api/students/import-csv', {
@@ -3648,7 +3624,7 @@ export function AdminStudentDirectoryView({ state, setState, session, notify, na
     : 0;
 
   return (
-    <div className="minimal-admin-container student-directory">
+    <div className="minimal-admin-container student-directory" style={{ maxWidth: 1200, margin: '0 auto' }}>
       {/* Hidden file input for CSV/Excel upload */}
       <input
         type="file"
@@ -3659,260 +3635,200 @@ export function AdminStudentDirectoryView({ state, setState, session, notify, na
       />
 
       {/* 1. Header Section */}
-      <div className="minimal-admin-header">
+      <div className="minimal-admin-header" style={{ marginBottom: 18 }}>
         <div>
-          <p className="minimal-admin-eyebrow">ACADEMIC GOVERNANCE</p>
-          <h1 className="minimal-admin-title">Student Directory</h1>
-          <p className="minimal-admin-subtitle">
-            Add students individually or upload a CSV or Excel roster with Student Name and Email columns.
-          </p>
+          <span className="pp-eyebrow">ACADEMIC GOVERNANCE</span>
+          <h2 className="minimal-admin-title">Student Directory</h2>
+          <p className="minimal-admin-subtitle">Manage enrolled student accounts and CSV signup rosters.</p>
         </div>
 
-        <div className="student-directory-actions">
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <button
-            className="minimal-btn-secondary"
+            className="cas-btn cas-btn-sm"
             onClick={handleDownloadCsvTemplate}
-            title="Download CSV template format with sample student columns"
+            title="Download CSV template format with Student Name and Email columns"
             type="button"
           >
-            <Download size={14} />
-            <span>Download CSV Template</span>
+            <Download size={14} strokeWidth={1.5} />
+            <span>CSV Template</span>
           </button>
 
           <button
-            className="minimal-btn-secondary"
+            className="cas-btn cas-btn-sm"
             onClick={handleExportStudentsCsv}
             title="Export all student records to CSV"
             type="button"
           >
-            <FileSpreadsheet size={14} />
+            <FileSpreadsheet size={14} strokeWidth={1.5} />
             <span>Export CSV</span>
           </button>
 
           <button
-            className="minimal-btn-secondary"
+            className="cas-btn cas-btn-sm"
             onClick={() => fileInputRef.current?.click()}
             disabled={importing}
             type="button"
           >
-            <Upload size={14} />
+            <Upload size={14} strokeWidth={1.5} />
             <span>{importing ? 'Importing...' : 'Upload Roster'}</span>
           </button>
 
           <button
-            className="minimal-btn-primary"
+            className="cas-btn cas-btn-sm cas-btn-primary"
             onClick={() => setShowAddModal(true)}
             type="button"
           >
-            <Plus size={14} />
+            <Plus size={14} strokeWidth={1.5} />
             <span>Add Student</span>
           </button>
         </div>
       </div>
 
-      {/* 2. Key Metrics Stats Grid */}
-      <div className="minimal-stats-grid">
-        <div className="minimal-stat-card">
-          <div className="minimal-stat-icon-wrap" style={{ background: '#f1f5f9', color: '#0f172a' }}>
-            <Users size={20} />
-          </div>
-          <div className="minimal-stat-meta">
-            <span className="minimal-stat-label">Enrolled Students</span>
-            <strong className="minimal-stat-val">{students.length}</strong>
-          </div>
+      {/* 2. 4 Minimal KPI Tiles */}
+      <div className="admin-kpi-grid">
+        <button
+          type="button"
+          onClick={() => setActiveTab('students')}
+          className={`admin-kpi-tile ${activeTab === 'students' ? 'is-active' : ''}`}
+        >
+          <span className="admin-kpi-label">Enrolled Students</span>
+          <strong className="admin-kpi-val">{students.length}</strong>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('roster')}
+          className={`admin-kpi-tile ${activeTab === 'roster' ? 'is-active' : ''}`}
+        >
+          <span className="admin-kpi-label">Signup Roster</span>
+          <strong className="admin-kpi-val">{roster.length}</strong>
+        </button>
+
+        <div className="admin-kpi-tile">
+          <span className="admin-kpi-label">Avg P-CARE Score</span>
+          <strong className="admin-kpi-val">{avgScore}%</strong>
         </div>
 
-        <div className="minimal-stat-card">
-          <div className="minimal-stat-icon-wrap" style={{ background: '#ecfdf5', color: '#059669' }}>
-            <FileSpreadsheet size={20} />
-          </div>
-          <div className="minimal-stat-meta">
-            <span className="minimal-stat-label">Signup Roster</span>
-            <strong className="minimal-stat-val">{roster.length}</strong>
-          </div>
-        </div>
-
-        <div className="minimal-stat-card">
-          <div className="minimal-stat-icon-wrap" style={{ background: '#fef3c7', color: '#d97706' }}>
-            <Trophy size={20} />
-          </div>
-          <div className="minimal-stat-meta">
-            <span className="minimal-stat-label">Avg P-CARE Score</span>
-            <strong className="minimal-stat-val">{avgScore}%</strong>
-          </div>
-        </div>
-
-        <div className="minimal-stat-card">
-          <div className="minimal-stat-icon-wrap" style={{ background: '#eff6ff', color: '#2563eb' }}>
-            <Briefcase size={20} />
-          </div>
-          <div className="minimal-stat-meta">
-            <span className="minimal-stat-label">Active Applications</span>
-            <strong className="minimal-stat-val">
-              {students.reduce((acc, s) => acc + (Number(s.applications) || 0), 0)}
-            </strong>
-          </div>
+        <div className="admin-kpi-tile">
+          <span className="admin-kpi-label">Active Applications</span>
+          <strong className="admin-kpi-val">
+            {students.reduce((acc, s) => acc + (Number(s.applications) || 0), 0)}
+          </strong>
         </div>
       </div>
 
-      {/* 3. Controls & Filter Bar */}
-      <div className="student-directory-controls">
-        <div className="student-directory-tabs">
-          <div className="admin-cert-tabs">
-            <button
-              type="button"
-              className={`admin-cert-tab-btn ${activeTab === 'students' ? 'active' : ''}`}
-              onClick={() => setActiveTab('students')}
-            >
-              <Users size={14} />
-              <span>Enrolled Accounts ({students.length})</span>
-            </button>
-            <button
-              type="button"
-              className={`admin-cert-tab-btn ${activeTab === 'roster' ? 'active' : ''}`}
-              onClick={() => setActiveTab('roster')}
-            >
-              <FileSpreadsheet size={14} />
-              <span>College Signup Roster ({roster.length})</span>
-            </button>
-          </div>
+      {/* 3. Filter & Search Bar */}
+      <div className="cas-filter-bar" style={{ marginBottom: 16 }}>
+        <div className="cas-search-wrap" style={{ maxWidth: 320 }}>
+          <Search size={14} strokeWidth={1.5} />
+          <input
+            type="text"
+            className="cas-input"
+            placeholder={activeTab === 'students' ? 'Search student, mobile, course...' : 'Search roster...'}
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
         </div>
 
-        <div className="student-directory-filters">
-          <div className="minimal-search-box" style={{ flex: 1 }}>
-            <Search size={14} className="minimal-search-icon" />
-            <input
-              type="text"
-              placeholder={activeTab === 'students' ? "Search student, mobile, course..." : "Search roster..."}
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="minimal-search-input"
-            />
-            {search && (
-              <button className="minimal-search-clear" onClick={() => setSearch('')}>✕</button>
-            )}
-          </div>
-
-          {activeTab === 'students' && (
-            <select
-              value={courseFilter}
-              onChange={e => setCourseFilter(e.target.value)}
-              className="student-course-filter"
-              aria-label="Filter students by course"
-            >
-              <option value="all">All Courses</option>
-              {ACADEMIC_COURSES.map(course => <option key={course} value={course}>{course}</option>)}
-            </select>
-          )}
-        </div>
+        {activeTab === 'students' && (
+          <select
+            value={courseFilter}
+            onChange={e => setCourseFilter(e.target.value)}
+            className="cas-select"
+            style={{ width: 'auto', minWidth: 140 }}
+            aria-label="Filter students by course"
+          >
+            <option value="all">All Courses</option>
+            {ACADEMIC_COURSES.map(course => <option key={course} value={course}>{course}</option>)}
+          </select>
+        )}
       </div>
 
       {/* 4. CONTENT TAB 1: ENROLLED STUDENT ACCOUNTS */}
       {activeTab === 'students' && (
-        <div className="minimal-table-wrap" role="region" aria-label="Enrolled student accounts" tabIndex={0}>
+        <div className="cas-table-card" role="region" aria-label="Enrolled student accounts" tabIndex={0}>
           {filteredStudents.length > 0 ? (
-            <table className="minimal-data-table student-directory-table" role="table">
+            <table className="cas-table cas-tabular" role="table">
               <thead role="rowgroup">
                 <tr role="row">
-                  <th role="columnheader" style={{ width: '28%' }}>STUDENT</th>
-                  <th role="columnheader" style={{ width: '22%' }}>CONTACT</th>
-                  <th role="columnheader" style={{ width: '16%' }}>COURSE & SEM</th>
-                  <th role="columnheader" style={{ width: '16%' }}>READINESS</th>
-                  <th role="columnheader" style={{ width: '18%', textAlign: 'right' }}>ACTIONS</th>
+                  <th role="columnheader">Student</th>
+                  <th role="columnheader">Contact</th>
+                  <th role="columnheader">Course &amp; Sem</th>
+                  <th role="columnheader">Readiness</th>
+                  <th role="columnheader" style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
-                {filteredStudents.map((st) => (
-                  <tr role="row" key={st.id}>
-                    <td role="cell" data-label="Student">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <div className="avatar small" style={{ width: '34px', height: '34px', flexShrink: 0 }}>
-                          {st?.avatar && typeof st.avatar === 'string' ? (
-                            <ProfileAvatar src={st.avatar} name={st.name} alt={st.name} className="avatar-img" />
-                          ) : (
-                            <ProfileAvatar src={DEFAULT_STUDENT_AVATAR} name={st.name} alt={st.name} className="avatar-img" />
-                          )}
+                {filteredStudents.map((st) => {
+                  const scorePct = Math.min(100, Math.max(0, Number(st.score || 0)));
+                  return (
+                    <tr role="row" key={st.id}>
+                      <td role="cell" data-label="Student">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <ProfileAvatar
+                            src={st?.avatar && typeof st.avatar === 'string' ? st.avatar : DEFAULT_STUDENT_AVATAR}
+                            name={st.name}
+                            alt={st.name}
+                            className="avatar-img"
+                            style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', border: '1px solid var(--cas-border)', flexShrink: 0 }}
+                          />
+                          <div style={{ minWidth: 0 }}>
+                            <button
+                              type="button"
+                              className="link-button"
+                              style={{ fontWeight: 600, color: 'var(--cas-ink)', textAlign: 'left', display: 'block', fontSize: 13.5 }}
+                              onClick={() => navigate?.(`admin-student:${st.id}`)}
+                            >
+                              {st.name}
+                            </button>
+                            <span className="cas-course-sub">{st.goal || 'General Pathway'}</span>
+                          </div>
                         </div>
-                        <div style={{ minWidth: 0 }}>
-                          <button
-                            type="button"
-                            className="link-button"
-                            style={{ fontWeight: '600', color: '#0f172a', textAlign: 'left', display: 'block', fontSize: '13.5px' }}
-                            onClick={() => navigate?.(`admin-student:${st.id}`)}
-                          >
-                            {st.name}
+                      </td>
+
+                      <td role="cell" data-label="Contact">
+                        <span className="cas-course-title">{st.phone || '—'}</span>
+                        <span className="cas-course-sub">{st.email || 'No email'}</span>
+                      </td>
+
+                      <td role="cell" data-label="Course & semester">
+                        <span className="cas-status-pill">
+                          {st.course || 'BCA'} · {st.semester || 'V'}
+                        </span>
+                      </td>
+
+                      <td role="cell" data-label="Readiness">
+                        <div className="cas-retention-wrap" style={{ minWidth: 120 }}>
+                          <div className="cas-retention-bar"><span style={{ width: `${scorePct}%` }} /></div>
+                          <span>{scorePct}/100</span>
+                        </div>
+                      </td>
+
+                      <td role="cell" data-label="Actions" style={{ textAlign: 'right' }}>
+                        <div className="cas-row-actions" style={{ justifyContent: 'flex-end' }}>
+                          <button type="button" className="cas-btn cas-btn-sm" onClick={() => navigate?.(`admin-student:${st.id}`)} title="Open student profile">
+                            <Eye size={13} strokeWidth={1.5} />
+                            <span>View</span>
                           </button>
-                          <span style={{ fontSize: '12px', color: '#64748b', display: 'block', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                            {st.goal || 'General Pathway'}
-                          </span>
+                          <button type="button" className="cas-btn cas-btn-sm" onClick={() => setEditStudent(st)} title="Edit details">
+                            <Pencil size={13} strokeWidth={1.5} />
+                            <span>Edit</span>
+                          </button>
+                          <button type="button" className="cas-btn cas-btn-sm cas-btn-danger" onClick={() => setDeleteTarget(st)} title="Delete student">
+                            <Trash2 size={13} strokeWidth={1.5} />
+                          </button>
                         </div>
-                      </div>
-                    </td>
-
-                    <td role="cell" data-label="Contact">
-                      <div style={{ fontSize: '12.5px', color: '#334155' }}>
-                        <strong style={{ display: 'block', color: '#0f172a' }}>{st.phone}</strong>
-                        <span style={{ color: '#64748b' }}>{st.email || 'No email registered'}</span>
-                      </div>
-                    </td>
-
-                    <td role="cell" data-label="Course & semester">
-                      <span className="minimal-badge blue">
-                        {st.course || 'Course not added'} • {st.semester || 'Semester not added'}
-                      </span>
-                    </td>
-
-                    <td role="cell" data-label="Readiness">
-                      <div style={{ width: '110px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', marginBottom: '4px' }}>
-                          <strong style={{ color: '#0f172a' }}>{st.score || 0}/100</strong>
-                          <span style={{ color: '#64748b' }}>{st.completion || 0}% done</span>
-                        </div>
-                        <div style={{ width: '100%', height: '5px', background: '#f1f5f9', borderRadius: '999px', overflow: 'hidden' }}>
-                          <div style={{ width: `${Math.min(100, st.score || 0)}%`, height: '100%', background: '#0f172a', borderRadius: '999px' }} />
-                        </div>
-                      </div>
-                    </td>
-
-                    <td role="cell" data-label="Actions" style={{ textAlign: 'right' }}>
-                      <div className="student-row-actions">
-                        <button
-                          type="button"
-                          className="minimal-btn-table"
-                          onClick={() => navigate?.(`admin-student:${st.id}`)}
-                          title="Open student profile"
-                        >
-                          <Eye size={13} />
-                          <span>View</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="minimal-btn-table"
-                          onClick={() => setEditStudent(st)}
-                          title="Edit details"
-                        >
-                          <Pencil size={13} />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="minimal-btn-table danger"
-                          onClick={() => setDeleteTarget(st)}
-                          title="Delete student"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           ) : (
-            <div className="minimal-empty-state">
-              <Users size={40} color="#94a3b8" />
-              <h3>No student accounts found</h3>
-              <p>Upload a CSV roster, click "Add Student", or adjust your search filter.</p>
+            <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--cas-muted)' }}>
+              <Users size={32} strokeWidth={1.5} style={{ marginBottom: 8, opacity: 0.6 }} />
+              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--cas-ink)', marginBottom: 4 }}>No student accounts found</div>
+              <div style={{ fontSize: 12.5 }}>Upload a CSV roster, click "Add Student", or adjust your search filter.</div>
             </div>
           )}
         </div>
@@ -3920,14 +3836,14 @@ export function AdminStudentDirectoryView({ state, setState, session, notify, na
 
       {/* 5. CONTENT TAB 2: COLLEGE SIGNUP ROSTER */}
       {activeTab === 'roster' && (
-        <div className="minimal-table-wrap" role="region" aria-label="College signup roster" tabIndex={0}>
+        <div className="cas-table-card" role="region" aria-label="College signup roster" tabIndex={0}>
           {filteredRoster.length > 0 ? (
-            <table className="minimal-data-table student-directory-table" role="table">
+            <table className="cas-table cas-tabular" role="table">
               <thead role="rowgroup">
                 <tr role="row">
-                  <th role="columnheader" style={{ width: '45%' }}>STUDENT NAME</th>
-                  <th role="columnheader" style={{ width: '35%' }}>ELIGIBLE EMAIL</th>
-                  <th role="columnheader" style={{ width: '20%', textAlign: 'right' }}>STATUS</th>
+                  <th role="columnheader" style={{ width: '40%' }}>Student Name</th>
+                  <th role="columnheader" style={{ width: '40%' }}>Eligible Email</th>
+                  <th role="columnheader" style={{ width: '20%', textAlign: 'right' }}>Status</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
@@ -3936,25 +3852,16 @@ export function AdminStudentDirectoryView({ state, setState, session, notify, na
                   return (
                     <tr role="row" key={item.id}>
                       <td role="cell" data-label="Student">
-                        <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{item.name}</strong>
+                        <strong>{item.name}</strong>
                       </td>
-                      <td role="cell" data-label="Eligible email">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#334155' }}>
-                          <Mail size={13} color="#64748b" />
-                          <span>{item.email}</span>
-                        </div>
+                      <td role="cell" data-label="Eligible email" style={{ color: 'var(--cas-muted)' }}>
+                        {item.email}
                       </td>
                       <td role="cell" data-label="Status" style={{ textAlign: 'right' }}>
-                        {isRegistered ? (
-                          <span className="minimal-badge green">
-                            <CheckCircle2 size={11} />
-                            <span>Account Activated</span>
-                          </span>
-                        ) : (
-                          <span className="minimal-badge orange">
-                            <span>Pending Signup</span>
-                          </span>
-                        )}
+                        <span className="cas-status-pill">
+                          <span className={`cas-dot ${isRegistered ? 'cas-dot-emerald' : 'cas-dot-amber'}`} />
+                          <span>{isRegistered ? 'Account Activated' : 'Pending Signup'}</span>
+                        </span>
                       </td>
                     </tr>
                   );
@@ -3962,10 +3869,10 @@ export function AdminStudentDirectoryView({ state, setState, session, notify, na
               </tbody>
             </table>
           ) : (
-            <div className="minimal-empty-state">
-              <FileSpreadsheet size={40} color="#94a3b8" />
-              <h3>No roster entries found</h3>
-              <p>Upload your college intake spreadsheet using the "Upload Roster" button above.</p>
+            <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--cas-muted)' }}>
+              <FileSpreadsheet size={32} strokeWidth={1.5} style={{ marginBottom: 8, opacity: 0.6 }} />
+              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--cas-ink)', marginBottom: 4 }}>No roster entries found</div>
+              <div style={{ fontSize: 12.5 }}>Upload your college intake spreadsheet using the "Upload Roster" button above.</div>
             </div>
           )}
         </div>

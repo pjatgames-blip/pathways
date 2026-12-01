@@ -1,30 +1,51 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { cpSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { existsSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 export default defineConfig({
   base: '/',
-  build: { copyPublicDir: false },
-  plugins: [react(), {
-    name: 'safe-public-assets',
-    apply: 'build',
-    closeBundle() {
-      cpSync(resolve('public'), resolve('dist'), {
-        recursive: true,
-        filter: (source) => {
-          const name = basename(source);
-          return name === '.htaccess' || (!name.startsWith('.') && name !== 'logs' && !/\.(log|sql|bak|ini|zip)$/i.test(name));
+  publicDir: false,
+  build: {
+    outDir: 'public',
+    emptyOutDir: false,
+    sourcemap: false,
+    cssCodeSplit: true,
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {
+            return 'react-vendor';
+          }
+          if (id.includes('node_modules/lucide-react/')) {
+            return 'lucide-icons';
+          }
+          if (id.includes('node_modules/xlsx/')) {
+            return 'xlsx';
+          }
         }
-      });
-      cpSync(resolve('router.php'), resolve('dist/router.php'));
+      }
     }
-  }],
+  },
+  plugins: [
+    react(),
+    {
+      name: 'clean-public-assets',
+      apply: 'build',
+      buildStart() {
+        const assetsDir = resolve('public/assets');
+        if (existsSync(assetsDir)) {
+          rmSync(assetsDir, { recursive: true, force: true });
+        }
+      }
+    }
+  ],
   server: {
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: 'http://localhost:8000',
         changeOrigin: true
       }
     }

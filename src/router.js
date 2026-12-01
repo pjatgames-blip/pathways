@@ -26,11 +26,14 @@ const PAGE_TITLES = {
   resume: 'Resume Builder | Podar Pathways',
   coach: 'AI Career Coach | Podar Pathways',
   certificates: 'Certificates & Credentials | Podar Pathways',
+  tests: 'Assessments & Tests | Podar Pathways',
+  schedule: 'Schedule & Attendance | Podar Pathways',
   profile: 'Profile & Settings | Podar Pathways',
   notifications: 'Notifications | Podar Pathways',
   students: 'Student Directory | Podar Administration',
   admins: 'Administrators | Podar Administration',
-  'admin-profile': 'Admin Profile | Podar Administration'
+  'admin-profile': 'Admin Profile | Podar Administration',
+  'startup-settings': 'Startup Settings | Podar Administration'
 };
 
 /**
@@ -69,7 +72,9 @@ export function pageToPath(page, role = 'student', params = {}) {
     if (page === 'internships') return '/admin/internships';
     if (page === 'placements') return '/admin/placements';
     if (page === 'admins') return '/admin/admins';
-    if (page === 'startup-page') return '/admin/start-page';
+    if (page === 'tests') return '/admin/tests';
+    if (page === 'schedule' || page === 'schedules') return '/admin/schedules';
+    if (page === 'startup-settings') return '/admin/settings';
     if (page === 'admin-profile') return '/admin/profile';
   }
 
@@ -197,8 +202,14 @@ export function parseCurrentLocation(role = 'student') {
   if (pathname === '/admin/admins') {
     return { page: 'admins', params, rawPath: pathname, role: 'admin' };
   }
-  if (pathname === '/admin/start-page') {
-    return { page: 'startup-page', params, rawPath: pathname, role: 'admin' };
+  if (pathname === '/admin/tests') {
+    return { page: 'tests', params, rawPath: pathname, role: 'admin' };
+  }
+  if (pathname === '/admin/schedules' || pathname === '/admin/schedule') {
+    return { page: 'schedule', params, rawPath: pathname, role: 'admin' };
+  }
+  if (pathname === '/admin/settings') {
+    return { page: 'startup-settings', params, rawPath: pathname, role: 'admin' };
   }
   if (pathname === '/admin/profile') {
     return { page: 'admin-profile', params, rawPath: pathname, role: 'admin' };

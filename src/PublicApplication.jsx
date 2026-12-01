@@ -6,6 +6,7 @@ import { pageToPath, parseCurrentLocation, pushRoute, updateDocumentTitle } from
 export function PublicApplication({ Workspace }) {
   const [route, setRoute] = useState(() => parseCurrentLocation());
   const [dashboardHref, setDashboardHref] = useState(null);
+  const [authSession, setAuthSession] = useState(null);
   const publicPage = isPublicPage(route.page);
 
   useEffect(() => {
@@ -25,9 +26,15 @@ export function PublicApplication({ Workspace }) {
         const data = response.ok ? await response.json() : null;
         const role = data?.session?.role;
         const active = data?.authenticated && data.session?.id && ['student', 'admin'].includes(role);
-        if (!signal.aborted) setDashboardHref(active ? pageToPath('dashboard', role) : null);
+        if (!signal.aborted) {
+          setDashboardHref(active ? pageToPath('dashboard', role) : null);
+          setAuthSession(active ? data.session : null);
+        }
       } catch {
-        if (!signal.aborted) setDashboardHref(null);
+        if (!signal.aborted) {
+          setDashboardHref(null);
+          setAuthSession(null);
+        }
       }
     }
 
@@ -42,20 +49,6 @@ export function PublicApplication({ Workspace }) {
       window.removeEventListener('pageshow', refreshRestoredPage);
     };
   }, [publicPage]);
-  useEffect(() => {
-    if (route.page !== 'home') return;
-    let cancelled = false;
-    fetch('/api/settings/start-page', { credentials: 'same-origin', cache: 'no-store' })
-      .then(response => response.ok ? response.json() : null)
-      .then(settings => {
-        if (!cancelled && settings?.startupPage === 'login') {
-          pushRoute('login', 'student', { replace: true });
-          setRoute(parseCurrentLocation());
-        }
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [route.page]);
   useEffect(() => {
     const sync = () => setRoute(parseCurrentLocation());
     window.addEventListener('popstate', sync);
@@ -76,5 +69,5 @@ export function PublicApplication({ Workspace }) {
     robots.content = isPublicPage(route.page) ? 'index, follow' : 'noindex, nofollow';
   }, [route.page]);
   const navigate = page => { pushRoute(page); window.scrollTo({ top: 0, behavior: 'auto' }); };
-  return publicPage ? <PublicSite page={route.page} navigate={navigate} dashboardHref={dashboardHref} /> : <Workspace />;
+  return publicPage ? <PublicSite page={route.page} navigate={navigate} dashboardHref={dashboardHref} authSession={authSession} /> : <Workspace />;
 }

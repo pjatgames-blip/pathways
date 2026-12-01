@@ -1,0 +1,1286 @@
+{
+  "students": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR(150)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "fathersName",
+        "type": "VARCHAR(150)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "phone",
+        "type": "VARCHAR(20)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "course",
+        "type": "VARCHAR(100)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "semester",
+        "type": "VARCHAR(20)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "email",
+        "type": "VARCHAR(150)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "passwordHash",
+        "type": "VARCHAR(255)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "salt",
+        "type": "VARCHAR(64)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "linkedin",
+        "type": "VARCHAR(255)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "github",
+        "type": "VARCHAR(255)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "skills",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "goal",
+        "type": "VARCHAR(255)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "score",
+        "type": "INT",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "completion",
+        "type": "INT",
+        "extra": "DEFAULT 28"
+      },
+      {
+        "name": "applications",
+        "type": "INT",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "projects",
+        "type": "INT",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "certificates",
+        "type": "INT",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "avatar",
+        "type": "MEDIUMTEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "bio",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "portfolio",
+        "type": "VARCHAR(255)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "gender",
+        "type": "VARCHAR(20)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "houseNo",
+        "type": "VARCHAR(255)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "district",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "state",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "pinCode",
+        "type": "VARCHAR(6)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "dob",
+        "type": "DATE",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "profileCompletedAt",
+        "type": "DATETIME",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "rollNo",
+        "type": "VARCHAR(50)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "graduationYear",
+        "type": "VARCHAR(20)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "jobType",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "city",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "address",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "softSkills",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "resumeUrl",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "addedByAdmin",
+        "type": "TINYINT(1)",
+        "extra": "DEFAULT 1"
+      },
+      {
+        "name": "isRegistered",
+        "type": "TINYINT(1)",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "status",
+        "type": "ENUM(",
+        "extra": "'active', 'suspended', 'pending') DEFAULT 'active'"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "updatedAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "UNIQUE KEY `idx_students_phone` (`phone`)",
+      "UNIQUE KEY `idx_students_email` (`email`)"
+    ]
+  },
+  "admins": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR(150)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "phone",
+        "type": "VARCHAR(20)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "email",
+        "type": "VARCHAR(150)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "passwordHash",
+        "type": "VARCHAR(255)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "salt",
+        "type": "VARCHAR(64)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "role",
+        "type": "VARCHAR(50)",
+        "extra": "DEFAULT 'Admin'"
+      },
+      {
+        "name": "department",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT 'Career & Placement Cell'"
+      },
+      {
+        "name": "permissions",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "avatar",
+        "type": "MEDIUMTEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "status",
+        "type": "ENUM(",
+        "extra": "'active', 'suspended') DEFAULT 'active'"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "updatedAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "UNIQUE KEY `idx_admins_phone` (`phone`)",
+      "UNIQUE KEY `idx_admins_email` (`email`)"
+    ]
+  },
+  "email_otps": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INT",
+        "extra": "AUTO_INCREMENT NOT NULL"
+      },
+      {
+        "name": "email",
+        "type": "VARCHAR(150)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "code",
+        "type": "VARCHAR(10)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "role",
+        "type": "VARCHAR(30)",
+        "extra": "DEFAULT 'student'"
+      },
+      {
+        "name": "purpose",
+        "type": "VARCHAR(50)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "payload",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "createdAt",
+        "type": "BIGINT",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "expiresAt",
+        "type": "BIGINT",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "isUsed",
+        "type": "TINYINT(1)",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "attempts",
+        "type": "INT",
+        "extra": "DEFAULT 0"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "KEY `idx_otps_email_purpose` (`email`, `purpose`)",
+      "KEY `idx_otps_expires` (`expiresAt`)"
+    ]
+  },
+  "certificates": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "programTitle",
+        "type": "VARCHAR(255)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentName",
+        "type": "VARCHAR(150)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "certificateImg",
+        "type": "LONGTEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "verifiedBy",
+        "type": "VARCHAR(150)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "status",
+        "type": "VARCHAR(50)",
+        "extra": "DEFAULT 'pending'"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL DEFAULT CURRENT_TIMESTAMP"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)"
+    ]
+  },
+  "notifications": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentId",
+        "type": "VARCHAR(64)",
+        "extra": "DEFAULT 'all'"
+      },
+      {
+        "name": "title",
+        "type": "VARCHAR(255)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "message",
+        "type": "TEXT",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "type",
+        "type": "VARCHAR(50)",
+        "extra": "DEFAULT 'program'"
+      },
+      {
+        "name": "programId",
+        "type": "VARCHAR(64)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "isRead",
+        "type": "TINYINT(1)",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "KEY `idx_notifications_student` (`studentId`)"
+    ]
+  },
+  "settings": {
+    "columns": [
+      {
+        "name": "setting_key",
+        "type": "VARCHAR(100)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "setting_value",
+        "type": "TEXT",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`setting_key`)"
+    ]
+  },
+  "project_categories": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR(100)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "slug",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "icon",
+        "type": "VARCHAR(50)",
+        "extra": "DEFAULT 'Code'"
+      },
+      {
+        "name": "color",
+        "type": "VARCHAR(30)",
+        "extra": "DEFAULT '#0d9488'"
+      },
+      {
+        "name": "orderIndex",
+        "type": "INT",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "UNIQUE KEY `idx_cat_name` (`name`)"
+    ]
+  },
+  "project_posts": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentName",
+        "type": "VARCHAR(150)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentAvatar",
+        "type": "MEDIUMTEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "studentCourse",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT 'BCA'"
+      },
+      {
+        "name": "studentSemester",
+        "type": "VARCHAR(20)",
+        "extra": "DEFAULT 'V'"
+      },
+      {
+        "name": "title",
+        "type": "VARCHAR(255)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "description",
+        "type": "LONGTEXT",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "category",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT 'Web Development'"
+      },
+      {
+        "name": "demoUrl",
+        "type": "VARCHAR(500)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "githubUrl",
+        "type": "VARCHAR(500)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "youtubeUrl",
+        "type": "VARCHAR(500)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "tags",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "likesCount",
+        "type": "INT",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "commentsCount",
+        "type": "INT",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "status",
+        "type": "ENUM(",
+        "extra": "'active', 'reported', 'hidden') DEFAULT 'active'"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "updatedAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "KEY `idx_project_student` (`studentId`)",
+      "KEY `idx_project_category` (`category`)",
+      "KEY `idx_project_status` (`status`)",
+      "KEY `idx_project_created` (`createdAt`)"
+    ]
+  },
+  "project_images": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "postId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "imageUrl",
+        "type": "LONGTEXT",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "caption",
+        "type": "VARCHAR(255)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "orderIndex",
+        "type": "INT",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "KEY `idx_project_images_post` (`postId`)"
+    ]
+  },
+  "project_likes": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "postId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "UNIQUE KEY `idx_post_student_like` (`postId`, `studentId`)",
+      "KEY `idx_likes_post` (`postId`)",
+      "KEY `idx_likes_student` (`studentId`)"
+    ]
+  },
+  "project_comments": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "postId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "parentId",
+        "type": "VARCHAR(64)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "studentId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentName",
+        "type": "VARCHAR(150)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentAvatar",
+        "type": "MEDIUMTEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "content",
+        "type": "TEXT",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "updatedAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "KEY `idx_comments_post` (`postId`)",
+      "KEY `idx_comments_parent` (`parentId`)"
+    ]
+  },
+  "project_bookmarks": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "postId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "UNIQUE KEY `idx_post_student_bookmark` (`postId`, `studentId`)",
+      "KEY `idx_bookmarks_student` (`studentId`)"
+    ]
+  },
+  "project_reports": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "postId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "reporterId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "reporterName",
+        "type": "VARCHAR(150)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "reason",
+        "type": "VARCHAR(255)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "details",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "status",
+        "type": "ENUM(",
+        "extra": "'pending', 'reviewed', 'dismissed') DEFAULT 'pending'"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "KEY `idx_reports_post` (`postId`)",
+      "KEY `idx_reports_status` (`status`)"
+    ]
+  },
+  "project_notifications": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "actorId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "actorName",
+        "type": "VARCHAR(150)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "actorAvatar",
+        "type": "MEDIUMTEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "postId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "type",
+        "type": "VARCHAR(50)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "message",
+        "type": "TEXT",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "isRead",
+        "type": "TINYINT(1)",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "KEY `idx_pnotif_student` (`studentId`)",
+      "KEY `idx_pnotif_read` (`isRead`)"
+    ]
+  },
+  "programs": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "title",
+        "type": "VARCHAR(255)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "issuer",
+        "type": "VARCHAR(150)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "description",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "link",
+        "type": "VARCHAR(500)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "bannerImg",
+        "type": "LONGTEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "targetCourse",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT 'All'"
+      },
+      {
+        "name": "targetSemester",
+        "type": "VARCHAR(20)",
+        "extra": "DEFAULT 'All'"
+      },
+      {
+        "name": "deadline",
+        "type": "VARCHAR(50)",
+        "extra": "DEFAULT '2026-12-31'"
+      },
+      {
+        "name": "rewardPoints",
+        "type": "INT",
+        "extra": "DEFAULT 15"
+      },
+      {
+        "name": "status",
+        "type": "ENUM(",
+        "extra": "'active', 'archived') DEFAULT 'active'"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "updatedAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "KEY `idx_programs_status` (`status`)"
+    ]
+  },
+  "program_clicks": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "programId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentName",
+        "type": "VARCHAR(150)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentPhone",
+        "type": "VARCHAR(20)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "clickedAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "KEY `idx_clicks_program` (`programId`)",
+      "KEY `idx_clicks_student` (`studentId`)"
+    ]
+  },
+  "tests": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "title",
+        "type": "VARCHAR(255)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "category",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT 'Technical'"
+      },
+      {
+        "name": "description",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "targetCourse",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT 'All'"
+      },
+      {
+        "name": "targetSemester",
+        "type": "VARCHAR(20)",
+        "extra": "DEFAULT 'All'"
+      },
+      {
+        "name": "durationMinutes",
+        "type": "INT",
+        "extra": "DEFAULT 20"
+      },
+      {
+        "name": "totalMarks",
+        "type": "INT",
+        "extra": "DEFAULT 100"
+      },
+      {
+        "name": "passingMarks",
+        "type": "INT",
+        "extra": "DEFAULT 40"
+      },
+      {
+        "name": "rewardPoints",
+        "type": "INT",
+        "extra": "DEFAULT 15"
+      },
+      {
+        "name": "status",
+        "type": "ENUM(",
+        "extra": "'active', 'inactive', 'draft') DEFAULT 'active'"
+      },
+      {
+        "name": "questions",
+        "type": "LONGTEXT",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "updatedAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "KEY `idx_tests_status` (`status`)"
+    ]
+  },
+  "test_submissions": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "testId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "testTitle",
+        "type": "VARCHAR(255)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentName",
+        "type": "VARCHAR(150)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentPhone",
+        "type": "VARCHAR(20)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "studentCourse",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "studentSemester",
+        "type": "VARCHAR(20)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "score",
+        "type": "INT",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "totalMarks",
+        "type": "INT",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "percentage",
+        "type": "INT",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "status",
+        "type": "VARCHAR(50)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "timeSpentSeconds",
+        "type": "INT",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "answers",
+        "type": "LONGTEXT",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "adminRemarks",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "submittedAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "checkedAt",
+        "type": "DATETIME",
+        "extra": "DEFAULT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "KEY `idx_sub_test` (`testId`)",
+      "KEY `idx_sub_student` (`studentId`)"
+    ]
+  },
+  "schedules": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "title",
+        "type": "VARCHAR(255)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "category",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT 'Lecture'"
+      },
+      {
+        "name": "date",
+        "type": "VARCHAR(50)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "startTime",
+        "type": "VARCHAR(20)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "endTime",
+        "type": "VARCHAR(20)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "location",
+        "type": "VARCHAR(255)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "meetLink",
+        "type": "VARCHAR(500)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "targetCourse",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT 'All'"
+      },
+      {
+        "name": "targetSemester",
+        "type": "VARCHAR(20)",
+        "extra": "DEFAULT 'All'"
+      },
+      {
+        "name": "instructor",
+        "type": "VARCHAR(150)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "description",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "isMandatory",
+        "type": "TINYINT(1)",
+        "extra": "DEFAULT 0"
+      },
+      {
+        "name": "createdBy",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT 'Admin'"
+      },
+      {
+        "name": "createdAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "updatedAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "KEY `idx_schedules_date` (`date`)"
+    ]
+  },
+  "attendance": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "scheduleId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentId",
+        "type": "VARCHAR(64)",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "studentName",
+        "type": "VARCHAR(150)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "course",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "semester",
+        "type": "VARCHAR(20)",
+        "extra": "DEFAULT NULL"
+      },
+      {
+        "name": "status",
+        "type": "ENUM(",
+        "extra": "'Present', 'Absent', 'Late', 'Excused') NOT NULL"
+      },
+      {
+        "name": "markedAt",
+        "type": "DATETIME",
+        "extra": "NOT NULL"
+      },
+      {
+        "name": "markedBy",
+        "type": "VARCHAR(100)",
+        "extra": "DEFAULT 'Admin'"
+      },
+      {
+        "name": "remarks",
+        "type": "TEXT",
+        "extra": "DEFAULT NULL"
+      }
+    ],
+    "keys": [
+      "PRIMARY KEY (`id`)",
+      "UNIQUE KEY `idx_schedule_student_att` (`scheduleId`, `studentId`)",
+      "KEY `idx_att_schedule` (`scheduleId`)",
+      "KEY `idx_att_student` (`studentId`)"
+    ]
+  }
+}

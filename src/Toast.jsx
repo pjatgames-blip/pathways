@@ -3,14 +3,8 @@ import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from 'lucide-react'
 
 /**
  * Event-driven global Toast emitter
- * Usage:
- *   toast.success('Profile updated successfully!');
- *   toast.error('Could not save changes.');
- *   toast.info('Downloading file...');
- *   toast.warning('Please complete all required fields.');
- *   toast('General notification message');
  */
-export const toast = (message, type = 'info', duration = 4000) => {
+export const toast = (message, type = 'info', duration = 2600) => {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('podar-toast', {
       detail: {
@@ -23,12 +17,11 @@ export const toast = (message, type = 'info', duration = 4000) => {
   }
 };
 
-toast.success = (message, duration = 4000) => toast(message, 'success', duration);
-toast.error = (message, duration = 5000) => toast(message, 'error', duration);
-toast.warning = (message, duration = 4500) => toast(message, 'warning', duration);
-toast.info = (message, duration = 4000) => toast(message, 'info', duration);
+toast.success = (message, duration = 2600) => toast(message, 'success', duration);
+toast.error = (message, duration = 3200) => toast(message, 'error', duration);
+toast.warning = (message, duration = 3000) => toast(message, 'warning', duration);
+toast.info = (message, duration = 2600) => toast(message, 'info', duration);
 
-// Helper to auto-detect sentiment from notify(msg) legacy calls
 export function smartToast(message, explicitType = null) {
   if (!message) return;
   if (typeof message === 'object' && message.message) {
@@ -82,10 +75,6 @@ export function smartToast(message, explicitType = null) {
   return toast.info(text);
 }
 
-/**
- * Toast Container component
- * Mount once at application root
- */
 export function ToastContainer() {
   const [toasts, setToasts] = useState([]);
 
@@ -94,26 +83,26 @@ export function ToastContainer() {
   }, []);
 
   useEffect(() => {
+    const timers = new Map();
     const handleToastEvent = (e) => {
       const toastItem = e.detail;
       if (!toastItem || !toastItem.message) return;
 
-      setToasts((prev) => {
-        // Limit max concurrent toasts to 5
-        const updated = [...prev, toastItem];
-        return updated.slice(-5);
-      });
+      setToasts((prev) => [...prev, toastItem].slice(-3));
 
-      // Auto-dismiss
-      const timeoutId = setTimeout(() => {
+      const timer = setTimeout(() => {
+        timers.delete(toastItem.id);
         removeToast(toastItem.id);
-      }, toastItem.duration || 4000);
-
-      return () => clearTimeout(timeoutId);
+      }, toastItem.duration || 2600);
+      timers.set(toastItem.id, timer);
     };
 
     window.addEventListener('podar-toast', handleToastEvent);
-    return () => window.removeEventListener('podar-toast', handleToastEvent);
+    return () => {
+      window.removeEventListener('podar-toast', handleToastEvent);
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
   }, [removeToast]);
 
   if (toasts.length === 0) return null;
@@ -126,35 +115,21 @@ export function ToastContainer() {
         const isWarning = t.type === 'warning';
 
         return (
-          <div
-            key={t.id}
-            className={`podar-toast-item ${t.type}`}
-            role="alert"
-          >
-            <div className="podar-toast-icon">
-              {isSuccess && <CheckCircle2 size={19} color="#15803d" />}
-              {isError && <AlertCircle size={19} color="#b91c1c" />}
-              {isWarning && <AlertTriangle size={19} color="#b45309" />}
-              {!isSuccess && !isError && !isWarning && <Info size={19} color="#0284c7" />}
-            </div>
-
-            <div className="podar-toast-content">
-              <div className="podar-toast-title">
-                {isSuccess && 'Success'}
-                {isError && 'Error'}
-                {isWarning && 'Notice'}
-                {!isSuccess && !isError && !isWarning && 'Information'}
-              </div>
-              <div className="podar-toast-msg">{t.message}</div>
-            </div>
-
+          <div key={t.id} className={`podar-toast-item ${t.type}`} role="alert">
+            <span className="podar-toast-icon">
+              {isSuccess && <CheckCircle2 size={16} strokeWidth={2} color="#10b981" />}
+              {isError && <AlertCircle size={16} strokeWidth={2} color="#dc2626" />}
+              {isWarning && <AlertTriangle size={16} strokeWidth={2} color="#d97706" />}
+              {!isSuccess && !isError && !isWarning && <Info size={16} strokeWidth={2} color="#2878b7" />}
+            </span>
+            <span className="podar-toast-msg">{t.message}</span>
             <button
               type="button"
               className="podar-toast-close"
               onClick={() => removeToast(t.id)}
-              aria-label="Close notification"
+              aria-label="Dismiss"
             >
-              <X size={15} />
+              <X size={13} />
             </button>
           </div>
         );
@@ -162,4 +137,3 @@ export function ToastContainer() {
     </div>
   );
 }
-

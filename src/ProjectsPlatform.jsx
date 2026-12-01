@@ -383,6 +383,17 @@ export function ProjectsPlatform({ session, student, state, setState, notify, na
   };
 
   useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      if (reportingPost) setReportingPost(null);
+      else if (notifDrawerOpen) setNotifDrawerOpen(false);
+      else if (composerOpen) setComposerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [reportingPost, notifDrawerOpen, composerOpen]);
+
+  useEffect(() => {
     setPage(1);
     loadFeed(1, false);
   }, [activeTab, selectedCategory, selectedTag, sortOrder, searchQuery]);
@@ -487,7 +498,19 @@ export function ProjectsPlatform({ session, student, state, setState, notify, na
     }
 
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = shareUrl;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
       setCopiedId(post.id);
       notify?.('Project link copied to clipboard!');
       setTimeout(() => setCopiedId(null), 2500);
@@ -600,7 +623,10 @@ export function ProjectsPlatform({ session, student, state, setState, notify, na
             type="button"
             className="soc-hub-notification"
             aria-label={`Project notifications${unreadNotifCount ? `, ${unreadNotifCount} unread` : ''}`}
-            onClick={() => setNotifDrawerOpen(true)}
+            onClick={() => {
+              setNotifDrawerOpen(true);
+              if (unreadNotifCount > 0) handleMarkNotifsRead();
+            }}
           >
             <Bell size={17} />
             {unreadNotifCount > 0 && <span className="soc-hub-notif-count">{unreadNotifCount > 9 ? '9+' : unreadNotifCount}</span>}
@@ -737,81 +763,131 @@ export function ProjectsPlatform({ session, student, state, setState, notify, na
                 {filteredStudents.map(st => {
                   const projCount = studentProjectCounts[st.id] || (st.projects ? Number(st.projects) : 0);
                   const isCurrent = st.id === currentStudentId;
+                  const semLabel = st.semester ? (String(st.semester).toLowerCase().includes('sem') ? st.semester : `Sem ${st.semester}`) : 'Sem N/A';
+                  const classLabel = [st.course || 'Student', semLabel, st.section].filter(Boolean).join(' • ');
+                  const titleText = st.headline || st.goal || '';
+                  const bioText = st.bio || '';
+                  const skillList = Array.isArray(st.skills)
+                    ? st.skills
+                    : typeof st.skills === 'string'
+                      ? st.skills.split(',').map(s => s.trim()).filter(Boolean)
+                      : [];
                   return (
-                    <div key={st.id} className="soc-student-card">
-                      <div className="soc-student-card-header">
-                        <div className="soc-student-avatar">
-                          <ProfileAvatar src={st.avatar} name={st.name} />
+                    <article key={st.id} className="soc-student-card soc-student-profile-tile">
+                      {/* Cover Banner */}
+                      <div className="soc-student-banner">
+                        <img
+                          src={st.cover || '/images/campus/podar-college.webp'}
+                          alt=""
+                          loading="lazy"
+                          className="soc-student-banner-img"
+                          onError={(e) => {
+                            if (!e.currentTarget.dataset.fallback) {
+                              e.currentTarget.dataset.fallback = '1';
+                              e.currentTarget.src = '/images/demo/demo-campus.jpg';
+                            }
+                          }}
+                        />
+                        <div className="soc-student-banner-scrim" />
+                        {isCurrent && <span className="soc-you-badge soc-you-banner-badge">You</span>}
+                      </div>
+
+                      <div className="soc-student-tile-body">
+                        {/* Overlapping Avatar */}
+                        <div className="soc-student-avatar-row">
+                          <div className="soc-student-avatar">
+                            <ProfileAvatar src={st.avatar} name={st.name} />
+                          </div>
                         </div>
+
+                        {/* Name, Class & Semester */}
                         <div className="soc-student-info">
                           <div className="soc-student-name-row">
                             <h4 className="soc-student-name">{st.name}</h4>
-                            <BadgeCheck size={16} fill="#0284c7" color="#ffffff" />
-                            {isCurrent && <span className="soc-you-badge">You</span>}
+                            <BadgeCheck size={16} fill="#0d9488" color="#ffffff" />
                           </div>
-                          <span className="soc-student-meta">
-                            {st.course || ''} • {st.semester ? (String(st.semester).startsWith('Sem') ? st.semester : `Sem ${st.semester}`) : 'Semester not added'}
-                          </span>
+                          <span className="soc-student-meta">{classLabel}</span>
+                          {st.branch && <span className="soc-student-branch">{st.branch}</span>}
+                        </div>
+
+                        {/* Headline / Title */}
+                        {titleText && (
+                          <p className="soc-student-headline">
+                            <Sparkles size={13} className="soc-headline-icon" />
+                            <span>{titleText}</span>
+                          </p>
+                        )}
+
+                        {/* Bio */}
+                        {bioText && (
+                          <p className="soc-student-bio">{bioText}</p>
+                        )}
+
+                        {/* Top Skills */}
+                        {skillList.length > 0 && (
+                          <div className="soc-student-skills">
+                            {skillList.slice(0, 3).map((sk, idx) => (
+                              <span key={idx} className="soc-student-skill-pill">{sk}</span>
+                            ))}
+                            {skillList.length > 3 && (
+                              <span className="soc-student-skill-more">+{skillList.length - 3}</span>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Stats Row */}
+                        <div className="soc-student-stats-row">
+                          <div className="soc-student-stat">
+                            <strong>{projCount}</strong>
+                            <span>Projects</span>
+                          </div>
+                          <div className="soc-student-stat">
+                            <strong>{st.score || 78}/100</strong>
+                            <span>P-CARE</span>
+                          </div>
+                          <div className="soc-student-stat">
+                            <strong>{st.completion || 92}%</strong>
+                            <span>Readiness</span>
+                          </div>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="soc-student-card-actions">
+                          <button
+                            type="button"
+                            className="soc-btn-primary"
+                            onClick={() => {
+                              setSelectedAuthor({
+                                studentId: st.id,
+                                studentName: st.name,
+                                studentAvatar: st.avatar,
+                                studentCourse: st.course,
+                                studentSemester: st.semester
+                              });
+                            }}
+                          >
+                            <Folder size={14} />
+                            <span>Projects ({projCount})</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            className="soc-btn-secondary"
+                            onClick={() => {
+                              if (navigate) {
+                                navigate('profile', { params: { user: st.id } });
+                              } else {
+                                pushRoute('profile', isAdmin ? 'admin' : 'student', { params: { user: st.id } });
+                              }
+                            }}
+                            title="View student profile"
+                          >
+                            <User size={14} />
+                            <span>Profile</span>
+                          </button>
                         </div>
                       </div>
-
-                      {st.goal && (
-                        <p className="soc-student-headline">
-                          <Sparkles size={13} className="soc-headline-icon" />
-                          <span>{st.goal}</span>
-                        </p>
-                      )}
-
-                      <div className="soc-student-stats-row">
-                        <div className="soc-student-stat">
-                          <strong>{projCount}</strong>
-                          <span>Projects</span>
-                        </div>
-                        <div className="soc-student-stat">
-                          <strong>{st.score || 78}/100</strong>
-                          <span>P-CARE</span>
-                        </div>
-                        <div className="soc-student-stat">
-                          <strong>{st.completion || 92}%</strong>
-                          <span>Readiness</span>
-                        </div>
-                      </div>
-
-                      <div className="soc-student-card-actions">
-                        <button
-                          type="button"
-                          className="soc-btn-primary"
-                          onClick={() => {
-                            setSelectedAuthor({
-                              studentId: st.id,
-                              studentName: st.name,
-                              studentAvatar: st.avatar,
-                              studentCourse: st.course,
-                              studentSemester: st.semester
-                            });
-                          }}
-                        >
-                          <Folder size={14} />
-                          <span>Projects ({projCount})</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          className="soc-btn-secondary"
-                          onClick={() => {
-                            if (navigate) {
-                              navigate('profile', { params: { user: st.id } });
-                            } else {
-                              pushRoute('profile', isAdmin ? 'admin' : 'student', { params: { user: st.id } });
-                            }
-                          }}
-                          title="View student profile"
-                        >
-                          <User size={14} />
-                          <span>Profile</span>
-                        </button>
-                      </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
@@ -1118,7 +1194,6 @@ export function ProjectsPlatform({ session, student, state, setState, notify, na
           onPostSaved={(savedPost, isEdit) => {
             if (isEdit) {
               setPosts(prev => prev.map(p => p.id === savedPost.id ? savedPost : p));
-              if (detailsPost?.id === savedPost.id) setDetailsPost(savedPost);
             } else {
               setPosts(prev => [savedPost, ...prev]);
             }
@@ -1199,14 +1274,29 @@ export function ProjectsPlatform({ session, student, state, setState, notify, na
       {/* DRAWER: PROJECT NOTIFICATIONS */}
       {/* ========================================================================= */}
       {notifDrawerOpen && (
-        <div className="soc-modal-backdrop">
+        <div
+          className="soc-modal-backdrop soc-drawer-backdrop"
+          onClick={() => setNotifDrawerOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Project Activity Notifications"
+        >
           <div className="soc-drawer-panel" onClick={e => e.stopPropagation()}>
             <div className="soc-drawer-header">
               <div className="soc-drawer-title-row">
                 <Bell size={18} />
                 <h3>Project Activity</h3>
               </div>
-              <button className="soc-close-btn" onClick={() => setNotifDrawerOpen(false)}><X size={16} /></button>
+              <div className="soc-drawer-header-actions">
+                {notifications.some(n => !n.isRead) && (
+                  <button type="button" className="soc-mark-read-btn" onClick={handleMarkNotifsRead}>
+                    Mark read
+                  </button>
+                )}
+                <button type="button" className="soc-close-btn" onClick={() => setNotifDrawerOpen(false)} aria-label="Close notifications">
+                  <X size={16} />
+                </button>
+              </div>
             </div>
             <div className="soc-drawer-body">
               {notifications.length > 0 ? (
@@ -1217,9 +1307,24 @@ export function ProjectsPlatform({ session, student, state, setState, notify, na
                       className={`soc-notif-item ${!n.isRead ? 'unread' : ''}`}
                       onClick={() => {
                         setNotifDrawerOpen(false);
-                        fetch(`/api/projects/${n.postId}?currentStudentId=${encodeURIComponent(currentStudentId)}`)
+                        setActiveTab('feed');
+                        if (!n.postId) return;
+                        fetch(`/api/projects/${encodeURIComponent(n.postId)}?currentStudentId=${encodeURIComponent(currentStudentId)}`)
                           .then(r => r.ok ? r.json() : null)
-                          .then(d => { if (d?.post) setDetailsPost(d.post); });
+                          .then(d => {
+                            if (d?.post) {
+                              setPosts(prev => prev.some(p => p.id === d.post.id) ? prev : [d.post, ...prev]);
+                            }
+                            setTimeout(() => {
+                              const el = document.getElementById(`post-${n.postId}`);
+                              if (el) {
+                                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                el.classList.add('soc-card-highlighted');
+                                setTimeout(() => el.classList.remove('soc-card-highlighted'), 2200);
+                              }
+                            }, 180);
+                          })
+                          .catch(() => {});
                       }}
                     >
                       <div className="soc-avatar tiny">
@@ -1535,9 +1640,9 @@ function ProjectCard({
           <div className="soc-links-bar">
             {post.demoUrl && (
               <a
-                href={post.demoUrl}
+                href={/^https?:\/\//i.test(post.demoUrl) ? post.demoUrl : `https://${post.demoUrl}`}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="soc-link-pill primary"
                 title="Open Live Website / Prototype"
               >
@@ -1547,9 +1652,9 @@ function ProjectCard({
             )}
             {post.githubUrl && (
               <a
-                href={post.githubUrl}
+                href={/^https?:\/\//i.test(post.githubUrl) ? post.githubUrl : `https://${post.githubUrl}`}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="soc-link-pill github"
                 title="View GitHub Repository"
               >
@@ -1748,6 +1853,9 @@ function ProjectComposerModal({
   const [youtubeUrl, setYoutubeUrl] = useState(postToEdit?.youtubeUrl || '');
   const [tagInput, setTagInput] = useState('');
   const [tags, setTags] = useState(postToEdit?.tags || []);
+  const [showLinks, setShowLinks] = useState(() => !!(postToEdit?.demoUrl || postToEdit?.githubUrl || postToEdit?.youtubeUrl));
+  const [showTags, setShowTags] = useState(() => !!(postToEdit?.tags && postToEdit.tags.length > 0));
+  const [showMediaBox, setShowMediaBox] = useState(() => !!(postToEdit?.images && postToEdit.images.length > 0));
 
   // Images state: array of { imageUrl, caption }
   const [images, setImages] = useState(() => {
@@ -2028,29 +2136,60 @@ function ProjectComposerModal({
     setPublishing(false);
   };
 
+  const categoryList = (categories && categories.length > 0 ? categories : [
+    { name: 'Web Development' },
+    { name: 'Android Development' },
+    { name: 'Artificial Intelligence' },
+    { name: 'Machine Learning' },
+    { name: 'Python' },
+    { name: 'Java' },
+    { name: 'C and C++' },
+    { name: 'Cybersecurity' },
+    { name: 'Database Management' },
+    { name: 'Graphic Design' },
+    { name: 'Business Projects' },
+    { name: 'Marketing' },
+    { name: 'Entrepreneurship' },
+    { name: 'Other' }
+  ]);
+
   return createPortal((
-    <div className="soc-modal-backdrop soc-composer-backdrop">
-      <div className={`soc-modal-card large soc-composer-modal${composerStep === 0 ? ' composer-step-media' : composerStep === 1 ? ' composer-step-details' : ' composer-step-caption'}`} onClick={e => e.stopPropagation()}>
-        <div className="soc-modal-header">
-          <button type="button" className="soc-composer-cancel" onClick={() => composerStep > 0 ? setComposerStep(step => step - 1) : onClose()}><span className="composer-cancel-desktop-label">Cancel</span><span className="composer-cancel-mobile-label">{composerStep > 0 ? '‹' : '×'}</span></button>
-          <h3 className="soc-modal-title"><span className="composer-title-desktop">{isEdit ? 'Edit Project Post' : 'New Project Post'}</span><span className="composer-title-mobile">{['New post', 'Edit photo', 'New post'][composerStep]}</span></h3>
-          <button type="submit" form="soc-project-composer-form" className="soc-composer-share composer-desktop-share" disabled={publishing || compressing}>
-            {publishing ? 'Sharing…' : isEdit ? 'Save' : 'Share'}
-          </button>
-          <button type={composerStep < 2 ? 'button' : 'submit'} form="soc-project-composer-form" className="soc-composer-share composer-mobile-next" disabled={publishing || compressing} onClick={() => {
-              if (composerStep === 0 && images.length === 0 && !useGradientCover) { notify?.('Select at least one project photo to continue.'); return; }
-              if (composerStep < 2) setComposerStep(step => step + 1);
-            }}>
-            {publishing ? 'Sharing…' : composerStep < 2 ? 'Next' : isEdit ? 'Save' : 'Share'}
+    <div className="soc-modal-backdrop soc-composer-backdrop" onClick={onClose}>
+      <div className="soc-modal-card li-composer-modal" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={isEdit ? 'Edit project post' : 'Create a project post'}>
+        {/* LinkedIn-style Author Header */}
+        <div className="li-composer-header">
+          <div className="li-composer-author">
+            <div className="li-composer-avatar">
+              <ProfileAvatar src={currentStudent?.avatar || DEFAULT_STUDENT_AVATAR} name={currentStudent?.name || 'Student'} />
+            </div>
+            <div className="li-composer-author-meta">
+              <strong>{currentStudent?.name || 'Student'}</strong>
+              <div className="li-composer-pill-row">
+                <select
+                  aria-label="Project category"
+                  className="li-composer-category-pill"
+                  value={category}
+                  onChange={e => setCategory(e.target.value)}
+                >
+                  <option value="">Select category *</option>
+                  {category && !categoryList.some(item => item.name === category) && <option value={category}>{category}</option>}
+                  {categoryList.map(c => (
+                    <option key={c.name} value={c.name}>{c.name}</option>
+                  ))}
+                </select>
+                <span className="li-composer-audience">Campus Feed</span>
+              </div>
+            </div>
+          </div>
+          <button type="button" className="li-composer-close" onClick={onClose} aria-label="Close modal">
+            <X size={20} />
           </button>
         </div>
-
-        <div className="soc-composer-stepbar" aria-label={`Step ${composerStep + 1} of 3`} />
 
         {/* Draft Recovery Banner */}
         {hasDraft && !isEdit && (
           <div className="soc-draft-banner">
-            <span>You have an unposted project draft. Would you like to resume it?</span>
+            <span>You have an unposted project draft. Resume it?</span>
             <div className="soc-draft-banner-btns">
               <button type="button" className="soc-btn-outline-sm" onClick={handleRestoreDraft}>
                 Restore Draft
@@ -2062,57 +2201,112 @@ function ProjectComposerModal({
           </div>
         )}
 
-        <form id="soc-project-composer-form" onSubmit={handlePublish} className="soc-composer-form">
-          <div className="soc-composer-body">
-            {/* Title */}
-            <div className="soc-form-field soc-composer-title-field">
-              <div className="soc-composer-author-row">
-                <ProfileAvatar src={currentStudent?.avatar || DEFAULT_STUDENT_AVATAR} name={currentStudent?.name || 'Student'} />
-                <div><strong>{currentStudent?.name || 'Student'}</strong><span>Posting to Student Projects</span></div>
-              </div>
-              <label>Project Title *</label>
-              <input
-                type="text"
-                placeholder="e.g. CampusKart - Peer-to-Peer College Marketplace"
-                value={title}
-                onChange={e => setTitle(e.target.value)}
-              />
-            </div>
+        <form id="soc-project-composer-form" onSubmit={handlePublish} className="li-composer-form">
+          <div className="li-composer-body">
+            {/* Project Title */}
+            <input
+              type="text"
+              className="li-title-input"
+              placeholder="Project title (e.g. CampusKart — Peer Marketplace) *"
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+              maxLength={140}
+            />
 
-            {/* Category & Tags Row */}
-            <div className="soc-form-row soc-composer-category-row">
-              <div className="soc-form-field">
-                <label>Category *</label>
-                <select aria-label="Project category" value={category} onChange={e => setCategory(e.target.value)}>
-                  <option value="">Select a category</option>
-                  {category && categories?.length > 0 && !categories.some(item => item.name === category) && <option value={category}>{category}</option>}
-                  {(categories && categories.length > 0 ? categories : [
-                    { name: 'Web Development' },
-                    { name: 'Android Development' },
-                    { name: 'Artificial Intelligence' },
-                    { name: 'Machine Learning' },
-                    { name: 'Python' },
-                    { name: 'Java' },
-                    { name: 'C and C++' },
-                    { name: 'Cybersecurity' },
-                    { name: 'Database Management' },
-                    { name: 'Graphic Design' },
-                    { name: 'Business Projects' },
-                    { name: 'Marketing' },
-                    { name: 'Entrepreneurship' },
-                    { name: 'Other' }
-                  ]).map(c => (
-                    <option key={c.name} value={c.name}>{c.name}</option>
-                  ))}
-                </select>
-              </div>
+            {/* Main Open Caption / Story */}
+            <textarea
+              className="li-caption-textarea"
+              rows={5}
+              placeholder="What did you build? Share the problem you solved, tools used, and what you learned..."
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+            />
 
-              <div className="soc-form-field">
-                <label>Technology Tags</label>
+            {/* Hidden File Input */}
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={(e) => { setShowMediaBox(true); handleFileChange(e); }}
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple
+              style={{ display: 'none' }}
+            />
+
+            {/* Inline Media Preview / Dropzone (LinkedIn-style) */}
+            {(showMediaBox || images.length > 0 || useGradientCover) && (
+              <div
+                className={`li-media-box ${dragOver ? 'is-dragging' : ''}`}
+                onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+                onDragLeave={e => { e.preventDefault(); setDragOver(false); }}
+                onDrop={e => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  setShowMediaBox(true);
+                  processProjectFiles(e.dataTransfer?.files);
+                }}
+              >
+                <div className="li-media-box-header">
+                  <span>Project Media ({images.length}/8)</span>
+                  {compressing && <span className="soc-compressing-badge">Optimizing…</span>}
+                  {images.length === 0 && !useGradientCover && (
+                    <button type="button" className="li-media-dismiss" onClick={() => setShowMediaBox(false)} aria-label="Hide media box">
+                      <X size={15} />
+                    </button>
+                  )}
+                </div>
+
+                {images.length === 0 && useGradientCover ? (
+                  <div className="soc-project-gradient-preview" style={{ aspectRatio: '16 / 9' }}>
+                    <span>Podar Gradient Cover</span>
+                    <button type="button" onClick={() => setUseGradientCover(false)}>Remove</button>
+                  </div>
+                ) : images.length === 0 ? (
+                  <div className="li-media-empty" onClick={() => fileInputRef.current?.click()}>
+                    <ImageIcon size={28} />
+                    <strong>Drop screenshots here or click to browse</strong>
+                    <span>PNG, JPG, WebP · Up to 8 images</span>
+                  </div>
+                ) : (
+                  <div className="li-media-grid">
+                    {images.map((img, idx) => (
+                      <div key={idx} className="li-media-thumb">
+                        <img src={img.imageUrl || img} alt={`Project preview ${idx + 1}`} />
+                        <button
+                          type="button"
+                          className="li-media-remove"
+                          onClick={() => handleRemoveImage(idx)}
+                          aria-label={`Remove image ${idx + 1}`}
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ))}
+                    {images.length < 8 && (
+                      <button
+                        type="button"
+                        className="li-media-add-more"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={compressing}
+                      >
+                        <Plus size={22} />
+                        <span>Add</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Inline Technology Tags Panel */}
+            {(showTags || tags.length > 0) && (
+              <div className="li-panel-card">
+                <div className="li-panel-head">
+                  <span><Sparkles size={14} /> Technologies & Skills</span>
+                </div>
                 <div className="soc-tag-input-row">
                   <input
                     type="text"
-                    placeholder="Type a tag & press Enter"
+                    placeholder="Type a tag (e.g. React) & press Enter"
                     value={tagInput}
                     onChange={e => setTagInput(e.target.value)}
                     onKeyDown={e => {
@@ -2126,222 +2320,136 @@ function ProjectComposerModal({
                     Add
                   </button>
                 </div>
-              </div>
-            </div>
-
-            {/* Quick Tag Recommendations */}
-            <div className="soc-quick-tags-wrap soc-composer-quick-tags">
-              <span className="soc-quick-tags-label">Quick Suggestions:</span>
-              <div className="soc-quick-tags-list">
-                {QUICK_TECH_TAGS.map(t => (
-                  <button
-                    key={t}
-                    type="button"
-                    className={`soc-quick-tag-chip ${tags.includes(t) ? 'selected' : ''}`}
-                    onClick={() => tags.includes(t) ? handleRemoveTag(t) : handleAddTag(t)}
-                  >
-                    {tags.includes(t) ? '✓ ' : '+ '}{t}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Active Selected Tags Strip */}
-            {tags.length > 0 && (
-              <div className="soc-tags-selected-strip soc-composer-selected-tags">
-                {tags.map(t => (
-                  <span key={t} className="soc-selected-tag">
-                    #{t}
-                    <button type="button" onClick={() => handleRemoveTag(t)} title="Remove tag"><X size={12} /></button>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {/* Description / Caption */}
-            <div className="soc-form-field soc-composer-description-field">
-              <label>Project Caption & Description *</label>
-              <textarea
-                rows={5}
-                placeholder="Share the story behind your project: what problem does it solve, technologies used, challenges overcome, and next steps..."
-                value={description}
-                onChange={e => setDescription(e.target.value)}
-              />
-            </div>
-
-            {/* Screenshots & Photos Upload */}
-            <div className="soc-form-field soc-composer-media-field">
-              <div className="soc-file-header">
-                <label>Project cover & photos ({images.length}/8)</label>
-                {compressing && <span className="soc-compressing-badge">Optimizing photos…</span>}
-              </div>
-
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileChange}
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                multiple
-                style={{ display: 'none' }}
-              />
-
-              <div
-                className={`soc-project-dropzone ${dragOver ? 'is-dragging' : ''} ${images.length ? 'has-images' : ''}`}
-                onDragOver={e => { e.preventDefault(); setDragOver(true); }}
-                onDragLeave={e => { e.preventDefault(); setDragOver(false); }}
-                onDrop={e => {
-                  e.preventDefault();
-                  setDragOver(false);
-                  processProjectFiles(e.dataTransfer?.files);
-                }}
-                onClick={() => images.length === 0 && fileInputRef.current?.click()}
-                role="group"
-                aria-label="Project cover photo upload"
-              >
-                {images.length === 0 && useGradientCover ? (
-                  <div className="soc-project-gradient-preview" style={{ aspectRatio: aspectRatio.replace(':', ' / ') }}>
-                    <span>Gradient cover</span>
-                    <button type="button" onClick={e => { e.stopPropagation(); setUseGradientCover(false); }}>Remove</button>
-                  </div>
-                ) : images.length === 0 ? (
-                  <div className="soc-project-drop-prompt">
-                    <div className="soc-project-drop-icon"><Plus size={25} /></div>
-                    <strong>Add photos to your post</strong>
-                    <span>Choose up to 8 project screenshots</span>
-                    <div className="soc-project-drop-actions">
-                      <button type="button" className="soc-project-select-photo" onClick={e => { e.stopPropagation(); fileInputRef.current?.click(); }} disabled={compressing}>
-                        {compressing ? 'Optimizing…' : 'Select photos'}
-                      </button>
-                      <button type="button" className="soc-project-gradient-action" onClick={e => { e.stopPropagation(); setUseGradientCover(true); }}>
-                        Use Gradient Cover
-                      </button>
-                    </div>
-                    <small>PNG, JPG, WebP · Up to 8 images</small>
-                  </div>
-                ) : (
-                  <div className="soc-project-photo-editor" onTouchStart={e => { photoTouchStart.current = e.touches[0]?.clientX; }} onTouchEnd={e => {
-                    const delta = photoTouchStart.current == null ? 0 : photoTouchStart.current - e.changedTouches[0]?.clientX;
-                    if (Math.abs(delta) > 45) setActivePhotoIndex(index => Math.max(0, Math.min(images.length - 1, index + (delta > 0 ? 1 : -1))));
-                    photoTouchStart.current = null;
-                  }}>
-                    {images[activePhotoIndex] && <div className="soc-project-editor-image-wrap">
-                      <img src={images[activePhotoIndex].imageUrl || images[activePhotoIndex]} alt={images[activePhotoIndex].caption || `Project photo ${activePhotoIndex + 1}`} style={{ filter: PROJECT_PHOTO_FILTERS[photoFilter] || 'none' }} />
-                      <span className="soc-project-photo-count">{activePhotoIndex + 1}/{images.length}</span>
-                      <button type="button" className="soc-project-photo-remove" onClick={() => { handleRemoveImage(activePhotoIndex); setActivePhotoIndex(index => Math.max(0, Math.min(index, images.length - 2))); }} aria-label="Remove photo"><X size={15} /></button>
-                    </div>}
-                    <div className="soc-project-photo-thumbs">
-                      {images.map((img, idx) => <button type="button" key={idx} className={activePhotoIndex === idx ? 'active' : ''} onClick={() => setActivePhotoIndex(idx)} aria-label={`Edit photo ${idx + 1}`}><img src={img.imageUrl || img} alt="" style={{ filter: PROJECT_PHOTO_FILTERS[photoFilter] || 'none' }} /></button>)}
-                      {images.length < 8 && <button type="button" className="soc-project-thumb-add" onClick={() => fileInputRef.current?.click()} disabled={compressing}><Plus size={24} /></button>}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="soc-project-image-controls">
-                <div className="soc-project-control-filters">
-                  <span><Sparkles size={13} /> Swipe to choose a filter</span>
-                  <div className="soc-project-filter-carousel">
-                    {Object.keys(PROJECT_PHOTO_FILTERS).map(filter => (
-                      <button key={filter} type="button" className={`soc-project-filter-option ${photoFilter === filter ? 'active' : ''}`} onClick={() => setPhotoFilter(filter)}>
-                        <span className="soc-project-filter-thumb">{images[activePhotoIndex] && <img src={images[activePhotoIndex].imageUrl || images[activePhotoIndex]} alt="" style={{ filter: PROJECT_PHOTO_FILTERS[filter] }} />}</span>
-                        <span>{filter}</span>
-                      </button>
+                {tags.length > 0 && (
+                  <div className="soc-tags-selected-strip">
+                    {tags.map(t => (
+                      <span key={t} className="soc-selected-tag">
+                        #{t}
+                        <button type="button" onClick={() => handleRemoveTag(t)} title="Remove tag"><X size={12} /></button>
+                      </span>
                     ))}
                   </div>
+                )}
+                <div className="soc-quick-tags-list">
+                  {QUICK_TECH_TAGS.slice(0, 10).map(t => (
+                    <button
+                      key={t}
+                      type="button"
+                      className={`soc-quick-tag-chip ${tags.includes(t) ? 'selected' : ''}`}
+                      onClick={() => tags.includes(t) ? handleRemoveTag(t) : handleAddTag(t)}
+                    >
+                      {tags.includes(t) ? '✓ ' : '+ '}{t}
+                    </button>
+                  ))}
                 </div>
               </div>
-            </div>
+            )}
 
-            {/* External Links */}
-            <div className="soc-links-input-grid soc-composer-links">
-              <div className="soc-form-field">
-                <label>
-                  <Globe size={13} />
-                  <span>Live Project Website (Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. https://myproject.vercel.app"
-                  value={demoUrl}
-                  onChange={e => setDemoUrl(e.target.value)}
-                />
-              </div>
-
-              <div className="soc-form-field">
-                <label>
-                  <GithubIcon size={13} />
-                  <span>GitHub Repository URL (Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. github.com/username/project"
-                  value={githubUrl}
-                  onChange={e => setGithubUrl(e.target.value)}
-                />
-              </div>
-
-              <div className="soc-form-field">
-                <label>
-                  <YoutubeIcon size={13} />
-                  <span>YouTube Video Presentation (Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. youtube.com/watch?v=..."
-                  value={youtubeUrl}
-                  onChange={e => setYoutubeUrl(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <section className="soc-mobile-post-details" aria-label="Project post details">
-              <div className="soc-mobile-author">
-                <ProfileAvatar src={currentStudent?.avatar || DEFAULT_STUDENT_AVATAR} name={currentStudent?.name || 'Student'} />
-                <div><strong>{currentStudent?.name || 'Student'}</strong><span>Sharing a project</span></div>
-              </div>
-              <label className="soc-mobile-field-label" htmlFor="mobile-project-title">Project title <span>Required</span></label>
-              <input id="mobile-project-title" className="soc-mobile-input" type="text" placeholder="Give your project a name" value={title} onChange={e => setTitle(e.target.value)} />
-              <label className="soc-mobile-field-label" htmlFor="mobile-project-category">Category <span>Required</span></label>
-              <select id="mobile-project-category" className="soc-mobile-input" value={category} onChange={e => setCategory(e.target.value)}>
-                <option value="">Choose a category</option>
-                {category && categories?.length > 0 && !categories.some(item => item.name === category) && <option value={category}>{category}</option>}
-                {(categories && categories.length > 0 ? categories : [
-                  'Web Development', 'Android Development', 'Artificial Intelligence', 'Machine Learning', 'Python', 'Java', 'C and C++', 'Cybersecurity', 'Database Management', 'Graphic Design', 'Business Projects', 'Marketing', 'Entrepreneurship', 'Other'
-                ].map(name => ({ name }))).map(item => <option key={item.name} value={item.name}>{item.name}</option>)}
-              </select>
-              <label className="soc-mobile-field-label" htmlFor="mobile-project-caption">Caption <span>Required</span></label>
-              <textarea id="mobile-project-caption" className="soc-mobile-caption" placeholder="Tell people what you built, why you built it, and what you learned…" value={description} onChange={e => setDescription(e.target.value)} />
-              <div className="soc-mobile-tag-section">
-                <span className="soc-mobile-field-label">Technologies</span>
-                <div className="soc-mobile-tag-entry">
-                  <input className="soc-mobile-input" type="text" placeholder="Add a technology" value={tagInput} onChange={e => setTagInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddTag(); } }} />
-                  <button type="button" onClick={() => handleAddTag()}>Add</button>
+            {/* Inline External Project Links Panel */}
+            {showLinks && (
+              <div className="li-panel-card">
+                <div className="li-panel-head">
+                  <span><Globe size={14} /> Project Links (Optional)</span>
                 </div>
-                {tags.length > 0 && <div className="soc-mobile-selected-tags">{tags.map(tag => <button key={tag} type="button" onClick={() => handleRemoveTag(tag)}>#{tag}<X size={12} /></button>)}</div>}
-                <div className="soc-mobile-suggestions">{QUICK_TECH_TAGS.slice(0, 8).map(tag => <button key={tag} type="button" className={tags.includes(tag) ? 'selected' : ''} onClick={() => tags.includes(tag) ? handleRemoveTag(tag) : handleAddTag(tag)}>{tags.includes(tag) ? '✓ ' : '+ '}{tag}</button>)}</div>
+                <div className="li-links-stack">
+                  <div className="li-link-field">
+                    <Globe size={15} />
+                    <input
+                      type="text"
+                      placeholder="Live website URL (e.g. https://myproject.vercel.app)"
+                      value={demoUrl}
+                      onChange={e => setDemoUrl(e.target.value)}
+                    />
+                  </div>
+                  <div className="li-link-field">
+                    <GithubIcon size={15} />
+                    <input
+                      type="text"
+                      placeholder="GitHub repository (e.g. github.com/username/repo)"
+                      value={githubUrl}
+                      onChange={e => setGithubUrl(e.target.value)}
+                    />
+                  </div>
+                  <div className="li-link-field">
+                    <YoutubeIcon size={15} />
+                    <input
+                      type="text"
+                      placeholder="YouTube demo URL (e.g. youtube.com/watch?v=...)"
+                      value={youtubeUrl}
+                      onChange={e => setYoutubeUrl(e.target.value)}
+                    />
+                  </div>
+                </div>
               </div>
-              <details className="soc-mobile-links">
-                <summary><span>Add project links</span><small>Optional</small></summary>
-                <label htmlFor="mobile-project-demo">Live website</label><input id="mobile-project-demo" className="soc-mobile-input" type="text" placeholder="https://your-project.com" value={demoUrl} onChange={e => setDemoUrl(e.target.value)} />
-                <label htmlFor="mobile-project-github">GitHub repository</label><input id="mobile-project-github" className="soc-mobile-input" type="text" placeholder="github.com/you/project" value={githubUrl} onChange={e => setGithubUrl(e.target.value)} />
-                <label htmlFor="mobile-project-video">YouTube demo</label><input id="mobile-project-video" className="soc-mobile-input" type="text" placeholder="youtube.com/watch…" value={youtubeUrl} onChange={e => setYoutubeUrl(e.target.value)} />
-              </details>
-            </section>
+            )}
           </div>
 
-          {/* Footer Actions */}
-          <div className="soc-modal-actions">
-            {!isEdit && (
+          {/* LinkedIn-style Bottom Action Toolbar */}
+          <div className="li-composer-footer">
+            <div className="li-toolbar-icons">
               <button
                 type="button"
-                className="soc-btn-ghost"
-                onClick={handleSaveDraft}
-                disabled={publishing}
+                className={`li-tool-btn ${images.length > 0 || showMediaBox ? 'active' : ''}`}
+                onClick={() => fileInputRef.current?.click()}
+                title="Add photos"
+                aria-label="Add project photos"
               >
-                Save Draft
+                <ImageIcon size={19} />
+                <span>Media</span>
               </button>
-            )}
-            <span className="soc-composer-footer-hint">{images.length}/8 photos · All fields marked * are required</span>
+              <button
+                type="button"
+                className={`li-tool-btn ${showTags ? 'active' : ''}`}
+                onClick={() => setShowTags(v => !v)}
+                title="Add technology tags"
+                aria-label="Toggle technology tags"
+              >
+                <Sparkles size={19} />
+                <span>Tags</span>
+              </button>
+              <button
+                type="button"
+                className={`li-tool-btn ${showLinks ? 'active' : ''}`}
+                onClick={() => setShowLinks(v => !v)}
+                title="Add live or GitHub links"
+                aria-label="Toggle project links"
+              >
+                <Globe size={19} />
+                <span>Links</span>
+              </button>
+              {images.length === 0 && (
+                <button
+                  type="button"
+                  className={`li-tool-btn ${useGradientCover ? 'active' : ''}`}
+                  onClick={() => { setUseGradientCover(v => !v); setShowMediaBox(true); }}
+                  title="Use gradient cover"
+                  aria-label="Toggle gradient cover"
+                >
+                  <Palette size={19} />
+                  <span>Cover</span>
+                </button>
+              )}
+            </div>
+
+            <div className="li-toolbar-submit">
+              {!isEdit && (
+                <button
+                  type="button"
+                  className="li-draft-btn"
+                  onClick={handleSaveDraft}
+                  disabled={publishing}
+                >
+                  Save Draft
+                </button>
+              )}
+              <button
+                type="submit"
+                className="li-post-btn"
+                disabled={publishing || compressing}
+              >
+                {publishing ? 'Posting…' : isEdit ? 'Save' : 'Post'}
+              </button>
+            </div>
           </div>
         </form>
       </div>
@@ -2694,195 +2802,135 @@ export function AdminProjectsManagementView({ state, setState, session, notify, 
   const pendingReportsCount = reports.filter(r => r.status === 'pending').length;
 
   return (
-    <div className="minimal-admin-container" style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px 20px 60px' }}>
+    <div className="minimal-admin-container" style={{ maxWidth: '1200px', margin: '0 auto', padding: '4px 0 40px' }}>
       {/* 1. Header with Title & Action */}
-      <div className="minimal-admin-header" style={{ marginBottom: '24px' }}>
+      <div className="minimal-admin-header" style={{ marginBottom: '18px' }}>
         <div>
-          <span className="minimal-admin-eyebrow">PORTFOLIO MODERATION & GOVERNANCE</span>
+          <span className="pp-eyebrow">PORTFOLIO GOVERNANCE</span>
           <h1 className="minimal-admin-title">Student Projects Platform</h1>
-          <p className="minimal-admin-subtitle">
-            Review student project portfolios, inspect codebases, moderate community comments, and manage official categories.
-          </p>
+          <p className="minimal-admin-subtitle">Review student portfolios, categories, and community reports.</p>
         </div>
 
         <div style={{ display: 'flex', gap: '8px' }}>
           <button
-            className="minimal-btn-primary"
+            className="cas-btn cas-btn-sm cas-btn-primary"
             onClick={() => setActiveTab('categories')}
             type="button"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
-            <Layers size={15} />
+            <Layers size={14} strokeWidth={1.5} />
             <span>Manage Categories</span>
           </button>
         </div>
       </div>
 
-      {/* 2. Key Metrics Bar */}
-      <div className="minimal-stats-grid" style={{ marginBottom: '22px' }}>
-        <div className="minimal-stat-card">
-          <div className="minimal-stat-icon-wrap" style={{ background: '#f1f5f9', color: '#0f172a' }}>
-            <Folder size={18} />
-          </div>
-          <div className="minimal-stat-meta">
-            <span className="minimal-stat-label">Total Projects</span>
-            <strong className="minimal-stat-val">{stats.totalProjects || projects.length}</strong>
-          </div>
+      {/* 2. 4 Minimal KPI Tiles */}
+      <div className="admin-kpi-grid">
+        <button
+          type="button"
+          onClick={() => setActiveTab('projects')}
+          className={`admin-kpi-tile ${activeTab === 'projects' ? 'is-active' : ''}`}
+        >
+          <span className="admin-kpi-label">Total Projects</span>
+          <strong className="admin-kpi-val">{stats.totalProjects || projects.length}</strong>
+        </button>
+
+        <div className="admin-kpi-tile">
+          <span className="admin-kpi-label">Total Reactions</span>
+          <strong className="admin-kpi-val">{stats.totalLikes || 0}</strong>
         </div>
 
-        <div className="minimal-stat-card">
-          <div className="minimal-stat-icon-wrap" style={{ background: '#ecfdf5', color: '#059669' }}>
-            <Heart size={18} />
-          </div>
-          <div className="minimal-stat-meta">
-            <span className="minimal-stat-label">Total Reactions</span>
-            <strong className="minimal-stat-val">{stats.totalLikes || 0}</strong>
-          </div>
+        <div className="admin-kpi-tile">
+          <span className="admin-kpi-label">Student Creators</span>
+          <strong className="admin-kpi-val">{stats.creatorsCount || 0}</strong>
         </div>
 
-        <div className="minimal-stat-card">
-          <div className="minimal-stat-icon-wrap" style={{ background: '#eff6ff', color: '#2563eb' }}>
-            <Users size={18} />
-          </div>
-          <div className="minimal-stat-meta">
-            <span className="minimal-stat-label">Student Creators</span>
-            <strong className="minimal-stat-val">{stats.creatorsCount || 0}</strong>
-          </div>
-        </div>
-
-        <div className="minimal-stat-card">
-          <div className="minimal-stat-icon-wrap" style={{ background: pendingReportsCount > 0 ? '#fee2e2' : '#fef3c7', color: pendingReportsCount > 0 ? '#dc2626' : '#d97706' }}>
-            <Flag size={18} />
-          </div>
-          <div className="minimal-stat-meta">
-            <span className="minimal-stat-label">Flagged Reports</span>
-            <strong className="minimal-stat-val" style={{ color: pendingReportsCount > 0 ? '#dc2626' : '#0f172a' }}>
-              {pendingReportsCount}
-            </strong>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => setActiveTab('reports')}
+          className={`admin-kpi-tile ${activeTab === 'reports' ? 'is-active' : ''}`}
+        >
+          <span className="admin-kpi-label">Flagged Reports</span>
+          <strong className="admin-kpi-val" style={{ color: pendingReportsCount > 0 ? '#b91c1c' : '#17324d' }}>
+            {pendingReportsCount}
+          </strong>
+        </button>
       </div>
 
-      {/* 3. Top Navigation Tabs */}
-      <div className="minimal-admin-panel" style={{ padding: '14px 18px', marginBottom: '20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '14px', flexWrap: 'wrap' }}>
-          <div className="admin-cert-tabs">
-            <button
-              type="button"
-              className={`admin-cert-tab-btn ${activeTab === 'projects' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('projects')}
-            >
-              <Folder size={14} />
-              <span>All Projects</span>
-              <span className="admin-cert-tab-badge">{projects.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`admin-cert-tab-btn ${activeTab === 'reports' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('reports')}
-            >
-              <Flag size={14} />
-              <span>Flagged Reports</span>
-              <span className={`admin-cert-tab-badge ${pendingReportsCount > 0 ? 'danger' : ''}`}>
-                {pendingReportsCount}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={`admin-cert-tab-btn ${activeTab === 'categories' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('categories')}
-            >
-              <Layers size={14} />
-              <span>Categories</span>
-              <span className="admin-cert-tab-badge">{categories.length}</span>
-            </button>
+      {/* 3. Filters (When on All Projects Tab) */}
+      {activeTab === 'projects' && (
+        <div className="cas-filter-bar" style={{ marginBottom: 16 }}>
+          <div className="cas-search-wrap" style={{ maxWidth: 280 }}>
+            <Search size={14} strokeWidth={1.5} />
+            <input
+              type="text"
+              className="cas-input"
+              placeholder="Search projects..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
           </div>
 
-          {activeTab === 'projects' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: 1, justifyContent: 'flex-end' }}>
-              <select
-                className="minimal-table-filter-select"
-                value={courseFilter}
-                onChange={e => setCourseFilter(e.target.value)}
-                title="Filter by course"
-                style={{ minWidth: '130px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', background: '#ffffff' }}
-              >
-                <option value="All">All Courses</option>
-                {ACADEMIC_COURSES.map(course => <option key={course} value={course}>{course}</option>)}
-              </select>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <select
+              className="cas-select"
+              style={{ width: 'auto', minWidth: 160 }}
+              value={selectedCategory}
+              onChange={e => setSelectedCategory(e.target.value)}
+              title="Filter by category"
+              aria-label="Filter projects by category"
+            >
+              <option value="All">All Categories ({projects.length})</option>
+              {(categories.length > 0 ? categories : [
+                { id: '1', name: 'Web Development' },
+                { id: '2', name: 'Android Development' },
+                { id: '3', name: 'Artificial Intelligence' },
+                { id: '4', name: 'Machine Learning' },
+                { id: '5', name: 'Python' },
+                { id: '6', name: 'Cybersecurity' },
+                { id: '7', name: 'Cloud & DevOps' }
+              ]).map(cat => {
+                const count = projects.filter(p => (p.category || '').toLowerCase() === cat.name.toLowerCase()).length;
+                return (
+                  <option key={cat.id || cat.name} value={cat.name}>
+                    {cat.name}{count > 0 ? ` (${count})` : ''}
+                  </option>
+                );
+              })}
+            </select>
 
-              <select
-                className="minimal-table-filter-select"
-                value={sortOrder}
-                onChange={e => setSortOrder(e.target.value)}
-                title="Sort projects"
-                style={{ minWidth: '140px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', background: '#ffffff' }}
-              >
-                <option value="newest">Newest First</option>
-                <option value="likes">Most Liked ❤️</option>
-                <option value="comments">Most Discussed 💬</option>
-              </select>
+            <select
+              className="cas-select"
+              style={{ width: 'auto', minWidth: 130 }}
+              value={courseFilter}
+              onChange={e => setCourseFilter(e.target.value)}
+              title="Filter by course"
+              aria-label="Filter projects by course"
+            >
+              <option value="All">All Courses</option>
+              {ACADEMIC_COURSES.map(course => <option key={course} value={course}>{course}</option>)}
+            </select>
 
-              <div className="minimal-search-box" style={{ maxWidth: '240px', width: '100%', margin: 0 }}>
-                <Search size={16} className="search-icon" />
-                <input
-                  type="text"
-                  placeholder="Search projects..."
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                />
-                {search && (
-                  <button className="clear-search-btn" onClick={() => setSearch('')}>
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
+            <select
+              className="cas-select"
+              style={{ width: 'auto', minWidth: 140 }}
+              value={sortOrder}
+              onChange={e => setSortOrder(e.target.value)}
+              title="Sort projects"
+              aria-label="Sort projects"
+            >
+              <option value="newest">Newest First</option>
+              <option value="likes">Most Liked</option>
+              <option value="comments">Most Discussed</option>
+            </select>
+          </div>
         </div>
+      )}
 
-        {/* Category Filter Pills (When on All Projects Tab) */}
-        {activeTab === 'projects' && (
-          <div className="soc-insta-cat-scroll" style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #f1f5f9' }}>
-            <button
-              type="button"
-              className={`soc-insta-cat-chip ${selectedCategory === 'All' ? 'active' : ''}`}
-              onClick={() => setSelectedCategory('All')}
-            >
-              All Categories ({projects.length})
-            </button>
-            {(categories.length > 0 ? categories : [
-              { id: '1', name: 'Web Development' },
-              { id: '2', name: 'Android Development' },
-              { id: '3', name: 'Artificial Intelligence' },
-              { id: '4', name: 'Machine Learning' },
-              { id: '5', name: 'Python' },
-              { id: '6', name: 'Cybersecurity' },
-              { id: '7', name: 'Cloud & DevOps' }
-            ]).map(cat => {
-              const count = projects.filter(p => (p.category || '').toLowerCase() === cat.name.toLowerCase()).length;
-              return (
-                <button
-                  key={cat.id || cat.name}
-                  type="button"
-                  className={`soc-insta-cat-chip ${selectedCategory === cat.name ? 'active' : ''}`}
-                  onClick={() => setSelectedCategory(cat.name)}
-                >
-                  {cat.name} {count > 0 ? `(${count})` : ''}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* TAB 1: ALL PROJECTS (VISUAL CARDS - STUDENT LOOK + ADMIN CONTROLS) */}
+      {/* TAB 1: ALL PROJECTS */}
       {activeTab === 'projects' && (
         <>
           {filteredProjects.length > 0 ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '20px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: '14px' }}>
               {filteredProjects.map(post => {
                 const isReported = reportedPostIds.has(post.id);
                 const coverImg = Array.isArray(post.images) && post.images.length > 0 ? post.images[0] : (post.image || null);
@@ -2891,47 +2939,42 @@ export function AdminProjectsManagementView({ state, setState, session, notify, 
                 return (
                   <article
                     key={post.id}
-                    className="soc-post-card"
+                    className="admin-tile-card"
                     style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      borderRadius: '12px',
-                      border: isReported ? '1.5px solid #f87171' : '1px solid #e2e8f0',
-                      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
+                      padding: 0,
                       overflow: 'hidden',
-                      background: '#ffffff',
-                      position: 'relative'
+                      borderColor: isReported ? '#fca5a5' : '#dfe8ea'
                     }}
                   >
                     {/* 1. Author Row & Admin Delete Button */}
-                    <div className="soc-post-header" style={{ padding: '12px 14px', borderBottom: '1px solid #f1f5f9', background: '#fafafa' }}>
-                      <div className="soc-author-box">
-                        <div className="soc-avatar">
-                          <ProfileAvatar src={post.studentAvatar} name={post.studentName} />
-                        </div>
-                        <div className="soc-author-meta">
-                          <strong className="soc-author-name">{post.studentName}</strong>
-                          <span style={{ fontSize: '11px', color: '#64748b' }}>
-                            {post.studentCourse ? `${post.studentCourse} • ${post.studentSemester || 'V'}` : 'Student Portfolio'}
+                    <div style={{ padding: '12px 14px', borderBottom: '1px solid #dfe8ea', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                        <ProfileAvatar
+                          src={post.studentAvatar}
+                          name={post.studentName}
+                          style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', border: '1px solid #dfe8ea', flexShrink: 0 }}
+                        />
+                        <div style={{ minWidth: 0 }}>
+                          <strong style={{ display: 'block', fontSize: 13, color: '#17324d', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{post.studentName}</strong>
+                          <span style={{ fontSize: 11.5, color: '#6b7d8f' }}>
+                            {post.studentCourse ? `${post.studentCourse} · ${post.studentSemester || 'V'}` : 'Student Portfolio'}
                           </span>
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                         {isReported && (
-                          <span style={{ background: '#fee2e2', color: '#dc2626', fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                          <span className="cas-status-pill" style={{ borderColor: '#fecaca', color: '#b91c1c' }}>
                             <AlertCircle size={11} /> Flagged
                           </span>
                         )}
                         <button
                           type="button"
-                          className="minimal-btn-action delete"
+                          className="cas-btn cas-btn-sm cas-btn-danger"
                           onClick={() => setDeleteTarget(post)}
                           title="Delete project post"
-                          style={{ padding: '4px 8px', borderRadius: '5px', fontSize: '12px' }}
                         >
-                          <Trash2 size={13} />
-                          <span>Delete</span>
+                          <Trash2 size={13} strokeWidth={1.5} />
                         </button>
                       </div>
                     </div>
@@ -2940,10 +2983,11 @@ export function AdminProjectsManagementView({ state, setState, session, notify, 
                     <div
                       style={{
                         position: 'relative',
-                        aspectRatio: '16/10',
-                        background: '#0f172a',
+                        aspectRatio: '16/9',
+                        background: '#eef3f5',
                         overflow: 'hidden',
-                        cursor: 'pointer'
+                        cursor: 'pointer',
+                        borderBottom: '1px solid #dfe8ea'
                       }}
                       onClick={() => handleOpenInspect(post)}
                     >
@@ -2952,120 +2996,88 @@ export function AdminProjectsManagementView({ state, setState, session, notify, 
                           src={coverImg}
                           alt={post.title}
                           loading="lazy"
-                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                         />
                       ) : (
-                        <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', gap: '8px' }}>
-                          <Code size={36} color="#38bdf8" />
-                          <span style={{ fontSize: '13px', fontWeight: 600 }}>{post.title}</span>
+                        <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#6b7d8f', gap: 6 }}>
+                          <Code size={28} strokeWidth={1.5} />
+                          <span style={{ fontSize: 12.5, fontWeight: 600 }}>{post.title}</span>
                         </div>
                       )}
 
-                      {/* Top Badges */}
-                      <div style={{ position: 'absolute', top: 10, left: 10, right: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 2 }}>
+                      <div style={{ position: 'absolute', top: 8, left: 8, right: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 2 }}>
                         {post.category && (
-                          <span style={{ background: 'rgba(15, 23, 42, 0.85)', backdropFilter: 'blur(4px)', color: '#ffffff', fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '4px' }}>
+                          <span className="cas-status-pill" style={{ background: 'rgba(255,255,255,0.94)', fontSize: 11 }}>
                             {post.category}
                           </span>
                         )}
                         {hasMultipleImgs && (
-                          <span style={{ background: 'rgba(15, 23, 42, 0.85)', color: '#ffffff', fontSize: '10.5px', fontWeight: 700, padding: '3px 6px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                          <span className="cas-status-pill" style={{ background: 'rgba(255,255,255,0.94)', fontSize: 11 }}>
                             <Layers size={11} /> {post.images.length}
                           </span>
                         )}
                       </div>
-
-                      {/* Hover Stats Bar */}
-                      <div className="soc-insta-hover-overlay">
-                        <span>
-                          <Heart size={14} fill="#ffffff" />
-                          <strong>{post.likesCount || 0}</strong>
-                        </span>
-                        <span>
-                          <MessageSquare size={14} fill="#ffffff" />
-                          <strong>{post.commentsCount || 0}</strong>
-                        </span>
-                      </div>
                     </div>
 
                     {/* 3. Card Body */}
-                    <div style={{ padding: '14px', flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ padding: '14px', flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <h3
-                        style={{ margin: 0, fontSize: '15.5px', fontWeight: 700, color: '#0f172a', cursor: 'pointer', lineHeight: '1.3' }}
+                        style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#17324d', cursor: 'pointer', lineHeight: 1.3 }}
                         onClick={() => handleOpenInspect(post)}
                       >
                         {post.title}
                       </h3>
 
                       {post.description && (
-                        <p style={{ margin: 0, fontSize: '12.5px', color: '#475569', lineHeight: '1.45', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        <p style={{ margin: 0, fontSize: 12.5, color: '#6b7d8f', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                           {post.description}
                         </p>
                       )}
 
-                      {/* Tech Stack Pills */}
                       {Array.isArray(post.tags) && post.tags.length > 0 && (
-                        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '2px' }}>
+                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 2 }}>
                           {post.tags.slice(0, 4).map(tag => (
-                            <span
-                              key={tag}
-                              style={{ background: '#f1f5f9', color: '#334155', fontSize: '11px', fontWeight: 600, padding: '2px 7px', borderRadius: '4px' }}
-                            >
+                            <span key={tag} className="cas-status-pill" style={{ fontSize: 11, background: '#f4f7f8' }}>
                               #{tag}
                             </span>
                           ))}
                           {post.tags.length > 4 && (
-                            <span style={{ fontSize: '11px', color: '#94a3b8' }}>+{post.tags.length - 4}</span>
+                            <span style={{ fontSize: 11, color: '#6b7d8f' }}>+{post.tags.length - 4}</span>
                           )}
                         </div>
                       )}
 
-                      {/* Links */}
                       {(post.demoUrl || post.githubUrl) && (
-                        <div style={{ display: 'flex', gap: '8px', marginTop: '6px', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                           {post.demoUrl && (
-                            <a
-                              href={post.demoUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: 600, color: '#0284c7', textDecoration: 'none', background: '#f0f9ff', padding: '3px 8px', borderRadius: '4px', border: '1px solid #bae6fd' }}
-                            >
-                              <ExternalLink size={11} /> Live Project ↗
+                            <a href={post.demoUrl} target="_blank" rel="noreferrer" className="cas-btn cas-btn-sm" style={{ textDecoration: 'none' }}>
+                              <ExternalLink size={12} strokeWidth={1.5} />
+                              <span>Live Demo</span>
                             </a>
                           )}
                           {post.githubUrl && (
-                            <a
-                              href={post.githubUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: 600, color: '#334155', textDecoration: 'none', background: '#f8fafc', padding: '3px 8px', borderRadius: '4px', border: '1px solid #e2e8f0' }}
-                            >
-                              <GithubIcon size={12} /> Code Repo ↗
+                            <a href={post.githubUrl} target="_blank" rel="noreferrer" className="cas-btn cas-btn-sm" style={{ textDecoration: 'none' }}>
+                              <GithubIcon size={12} strokeWidth={1.5} />
+                              <span>Code</span>
                             </a>
                           )}
                         </div>
                       )}
                     </div>
 
-                    {/* 4. Admin Footer (Engagement & Inspect Button) */}
-                    <div style={{ padding: '10px 14px', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fafafa' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '12px', color: '#64748b' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Heart size={14} color="#ef4444" /> {post.likesCount || 0}
+                    {/* 4. Admin Footer */}
+                    <div style={{ padding: '10px 14px', borderTop: '1px solid #dfe8ea', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f4f7f8' }}>
+                      <div className="cas-tabular" style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12, color: '#6b7d8f' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <Heart size={13} strokeWidth={1.5} /> {post.likesCount || 0}
                         </span>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <MessageSquare size={14} color="#0284c7" /> {post.commentsCount || 0}
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <MessageSquare size={13} strokeWidth={1.5} /> {post.commentsCount || 0}
                         </span>
                       </div>
 
-                      <button
-                        type="button"
-                        className="minimal-btn-secondary"
-                        onClick={() => handleOpenInspect(post)}
-                        style={{ fontSize: '12px', padding: '4px 10px' }}
-                      >
-                        <Eye size={13} />
-                        <span>Inspect & Moderate</span>
+                      <button type="button" className="cas-btn cas-btn-sm" onClick={() => handleOpenInspect(post)}>
+                        Inspect
                       </button>
                     </div>
                   </article>

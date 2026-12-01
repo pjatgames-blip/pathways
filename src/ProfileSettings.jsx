@@ -14,19 +14,16 @@ import {
   FileText,
   MapPin,
   Code2,
-  PlusCircle,
   Sparkles,
-  Crop,
-  ImagePlus,
   X,
-  Send,
   ExternalLink,
   Save,
   Star,
   Plus,
   Link,
   Users,
-  Trash2
+  Trash2,
+  ArrowLeft
 } from 'lucide-react';
 
 export { INDIAN_STATES_DISTRICTS };
@@ -177,6 +174,7 @@ export function ProfileSettings({
         if (savedTheme) enabled = savedTheme === 'dark';
       } catch {}
       document.documentElement.classList.toggle('dark', enabled);
+      document.documentElement.setAttribute('data-theme', enabled ? 'dark' : 'light');
       return enabled;
     }
     return false;
@@ -188,9 +186,11 @@ export function ProfileSettings({
     if (typeof document !== 'undefined') {
       if (nextDark) {
         document.documentElement.classList.add('dark');
+        document.documentElement.setAttribute('data-theme', 'dark');
         localStorage.setItem('theme', 'dark');
       } else {
         document.documentElement.classList.remove('dark');
+        document.documentElement.setAttribute('data-theme', 'light');
         localStorage.setItem('theme', 'light');
       }
     }
@@ -233,6 +233,10 @@ export function ProfileSettings({
   // Student Profile Data
   const [profile, setProfile] = useState({
     name: student?.name || 'Aarav Sharma',
+    fathersName: student?.fathersName || '',
+    gender: student?.gender || '',
+    rollNo: student?.rollNo || '',
+    graduationYear: student?.graduationYear || '',
     degreeShort: normalizeProfileClass(student?.course),
     branch: student?.branch || 'Computer Science & Engineering',
     semester: student?.semester ? (String(student.semester).includes('Sem') ? student.semester : `${student.semester}th Semester`) : '5th Semester',
@@ -262,6 +266,10 @@ export function ProfileSettings({
       setProfile(prev => ({
         ...prev,
         name: student.name || prev.name,
+        fathersName: student.fathersName ?? prev.fathersName,
+        gender: student.gender ?? prev.gender,
+        rollNo: student.rollNo ?? prev.rollNo,
+        graduationYear: student.graduationYear ?? prev.graduationYear,
         degreeShort: student.course ? normalizeProfileClass(student.course) : prev.degreeShort,
         branch: student.branch || prev.branch,
         semester: student.semester ? (String(student.semester).includes('Sem') ? student.semester : `${student.semester}th Semester`) : prev.semester,
@@ -323,19 +331,6 @@ export function ProfileSettings({
   // Selected project for Details Modal
   const [selectedProject, setSelectedProject] = useState(null);
 
-  // New Project Composer Modal State
-  const [isComposerOpen, setIsComposerOpen] = useState(false);
-  const [composerState, setComposerState] = useState({
-    title: '',
-    description: '',
-    tech: '',
-    demoUrl: '',
-    imageDataUrl: '',
-    useGradientCover: false,
-    aspectRatio: '16:9',
-    filter: 'Original'
-  });
-  const [composerDragOver, setComposerDragOver] = useState(false);
   const [newSkillInput, setNewSkillInput] = useState('');
   const [formErrors, setFormErrors] = useState({});
 
@@ -343,7 +338,6 @@ export function ProfileSettings({
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        setIsComposerOpen(false);
         setSelectedProject(null);
       }
     };
@@ -353,19 +347,18 @@ export function ProfileSettings({
 
   // Lock body scrolling when modal overlays are active
   useEffect(() => {
-    if (isComposerOpen || selectedProject) {
+    if (selectedProject) {
       const prevOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       return () => {
         document.body.style.overflow = prevOverflow;
       };
     }
-  }, [isComposerOpen, selectedProject]);
+  }, [selectedProject]);
 
   // File Upload Refs
   const coverUploadRef = useRef(null);
   const avatarUploadRef = useRef(null);
-  const projectImgUploadRef = useRef(null);
 
   // Handle Cover Banner Upload
   const handleCoverUpload = (e) => {
@@ -421,6 +414,11 @@ export function ProfileSettings({
         localStorage.setItem('podar-pathways-session', JSON.stringify(curSession));
       }
 
+      const completedAt =
+        String(updatedProfile.objective || '').trim() && /^[0-9]{10}$/.test(String(updatedProfile.phone || ''))
+          ? (student?.profileCompletedAt || new Date().toISOString())
+          : (student?.profileCompletedAt || null);
+
       // Update state if setState provided
       if (setState) {
         setState(prev => ({
@@ -434,7 +432,8 @@ export function ProfileSettings({
                   goal: updatedProfile.objective,
                   address: updatedProfile.street,
                   pinCode: updatedProfile.pincode,
-                  phone: updatedProfile.phone
+                  phone: updatedProfile.phone,
+                  profileCompletedAt: completedAt
                 }
               : s
           )
@@ -442,20 +441,28 @@ export function ProfileSettings({
       }
     } catch (e) {}
 
+    const completedAtForApi =
+      String(updatedProfile.objective || '').trim() && /^[0-9]{10}$/.test(String(updatedProfile.phone || ''))
+        ? (student?.profileCompletedAt || new Date().toISOString().slice(0, 19).replace('T', ' '))
+        : undefined;
+
     // Send PUT request to API
     try {
       await fetch(`/api/students/${encodeURIComponent(activeStudentId)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: updatedProfile.name,
           phone: updatedProfile.phone,
+          ...(completedAtForApi ? { profileCompletedAt: completedAtForApi } : {}),
+          fathersName: updatedProfile.fathersName,
+          gender: updatedProfile.gender,
+          rollNo: updatedProfile.rollNo,
+          graduationYear: updatedProfile.graduationYear,
           headline: updatedProfile.headline,
           bio: updatedProfile.bio,
           goal: updatedProfile.objective,
           dob: updatedProfile.dob,
           blood: updatedProfile.blood,
-          email: updatedProfile.personalEmail,
           street: updatedProfile.street,
           address: updatedProfile.street,
           city: updatedProfile.city,
@@ -507,11 +514,10 @@ export function ProfileSettings({
     e.preventDefault();
     const errors = {};
 
-    if (!profile.name.trim()) errors.name = 'Full Name is required';
     if (!/^[0-9]{10}$/.test(String(profile.phone || ''))) errors.phone = 'Enter a valid 10-digit mobile number';
     if (!profile.degreeShort) errors.degreeShort = 'Class is required';
     if (!profile.semester) errors.semester = 'Semester is required';
-    if (!profile.section) errors.section = 'Section is required';
+    // Section is optional (None is allowed)
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
@@ -533,10 +539,10 @@ export function ProfileSettings({
     switchTab('overview');
   };
 
-  // Reset profile defaults
+  // Reset profile defaults (keeps permanent name & login email)
   const handleResetDefaults = () => {
-    const reset = {
-      name: 'Aarav Sharma',
+    setProfile(prev => ({
+      name: student?.name || prev.name,
       degreeShort: '',
       branch: '',
       phone: '',
@@ -552,78 +558,13 @@ export function ProfileSettings({
       pincode: '',
       state: '',
       district: '',
-      personalEmail: 'aarav.sharma.dev@gmail.com',
+      personalEmail: student?.email || prev.personalEmail,
       skills: ['C++ / DSA', 'Python', 'React & TypeScript', 'Node.js', 'PostgreSQL', 'Linux Kernel', 'PyTorch', 'Docker & Git'],
       avatar: DEFAULT_STUDENT_AVATAR,
       cover: DEFAULT_COVER_IMAGE
-    };
-    setProfile(reset);
+    }));
     setFormErrors({});
     showToast('Profile reset to default (dropdowns set to None)');
-  };
-
-  // Project Composer Handlers
-  const handleOpenComposer = () => {
-    setComposerState({
-      title: '',
-      description: '',
-      tech: '',
-      demoUrl: '',
-      imageDataUrl: '',
-      useGradientCover: false,
-      aspectRatio: '16:9',
-      filter: 'Original'
-    });
-    setIsComposerOpen(true);
-  };
-
-  const handleComposerFile = (file) => {
-    if (!file || !file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      setComposerState(prev => ({
-        ...prev,
-        imageDataUrl: evt.target.result,
-        useGradientCover: false
-      }));
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleShareProject = (e) => {
-    e.preventDefault();
-    if (!composerState.title.trim()) {
-      showToast('Project Title is required', 'error');
-      return;
-    }
-
-    const techTags = composerState.tech
-      ? composerState.tech.split(',').map(t => t.trim()).filter(Boolean)
-      : ['Student Project'];
-
-    const dateLabel = new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-
-    const newProject = {
-      id: Date.now(),
-      title: composerState.title.trim(),
-      description: composerState.description.trim(),
-      tech: techTags,
-      demoUrl: composerState.demoUrl.trim(),
-      image: composerState.imageDataUrl || '',
-      filter: composerState.filter,
-      aspect: composerState.aspectRatio,
-      date: dateLabel
-    };
-
-    const nextProjects = [newProject, ...projects];
-    setProjects(nextProjects);
-
-    try {
-      localStorage.setItem('podar_local_projects', JSON.stringify(nextProjects));
-    } catch (e) {}
-
-    setIsComposerOpen(false);
-    showToast('Project shared to your portfolio!');
   };
 
   // Derived labels
@@ -661,7 +602,7 @@ export function ProfileSettings({
           <div
             onClick={() => coverUploadRef.current?.click()}
             title="Click to change cover banner"
-            className="relative h-36 sm:h-52 md:h-60 w-full bg-gradient-to-r from-slate-900 via-indigo-900 to-navy-600 overflow-hidden group cursor-pointer"
+            className="relative h-36 sm:h-52 md:h-60 w-full bg-gradient-to-r from-[#102a43] via-[#112b4a] to-[#087f8c] overflow-hidden group cursor-pointer"
           >
             <img
               src={profile.cover || DEFAULT_COVER_IMAGE}
@@ -733,7 +674,7 @@ export function ProfileSettings({
                     e.stopPropagation();
                     avatarUploadRef.current?.click();
                   }}
-                  className="sm:hidden absolute bottom-0 right-0 p-1.5 rounded-full bg-navy-600 text-white shadow-md border-2 border-white dark:border-slate-900 active:scale-95 transition-transform"
+                  className="sm:hidden absolute bottom-0 right-0 p-1.5 rounded-full bg-[#102a43] text-white shadow-md border-2 border-white dark:border-slate-900 active:scale-95 transition-transform"
                   aria-label="Change profile photo"
                 >
                   <Camera className="w-3.5 h-3.5" />
@@ -747,35 +688,15 @@ export function ProfileSettings({
                   className="hidden"
                 />
               </div>
-
-              {/* Header Quick Actions (Upload Project & Edit Profile) */}
-              <div className="flex items-center gap-2 pt-1 sm:pt-0 sm:self-end w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={handleOpenComposer}
-                  className="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl text-xs font-semibold bg-navy-600 hover:bg-navy-700 text-white shadow-sm flex items-center justify-center gap-1.5 transition-all active:scale-95 whitespace-nowrap"
-                >
-                  <PlusCircle className="w-3.5 h-3.5" />
-                  <span>Upload Project</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchTab('settings')}
-                  className="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-1.5 transition-all active:scale-95 whitespace-nowrap"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                  <span>Edit Profile</span>
-                </button>
-              </div>
             </div>
 
             {/* Student Name, Academic Summary & Bio */}
             <div className="space-y-2.5">
               <div>
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#102a43] dark:text-white">
                   {profile.name}
                 </h1>
-                <p className="text-sm sm:text-base font-medium text-navy-600 dark:text-indigo-400 mt-0.5">
+                <p className="text-sm sm:text-base font-semibold text-[#087f8c] dark:text-teal-400 mt-0.5">
                   {degreeBranchLabel}
                 </p>
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
@@ -790,7 +711,7 @@ export function ProfileSettings({
           </div>
 
           {/* Interactive Navigation Tabs */}
-          <div className="student-profile-tabs border-t border-slate-200 dark:border-slate-800 px-6 sm:px-8 flex gap-6 sm:gap-8 overflow-x-auto no-scrollbar" role="tablist" aria-label="Profile sections">
+          <div className="student-profile-tabs border-t border-slate-200 dark:border-slate-800 px-4 sm:px-8 flex gap-4 sm:gap-8 overflow-x-auto no-scrollbar" role="tablist" aria-label="Profile sections">
             <button
               type="button"
               role="tab"
@@ -938,9 +859,27 @@ export function ProfileSettings({
                       </p>
                     </div>
                     <div>
-                      <p className="text-slate-400 font-medium">Blood Group</p>
+                      <p className="text-slate-400 font-medium">Father's Name</p>
                       <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
-                        {profile.blood || 'Not specified'}
+                        {profile.fathersName || 'Not specified'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400 font-medium">Roll Number</p>
+                      <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                        {profile.rollNo || 'Not specified'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400 font-medium">Gender</p>
+                      <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                        {profile.gender || 'Not specified'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400 font-medium">Graduation Year</p>
+                      <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                        {profile.graduationYear || 'Not specified'}
                       </p>
                     </div>
                     <div className="col-span-2 sm:col-span-1">
@@ -1060,14 +999,6 @@ export function ProfileSettings({
                     Showcase engineering prototypes, coursework builds, and hackathon projects.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleOpenComposer}
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-semibold bg-navy-600 hover:bg-navy-700 text-white shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  <span>Upload Project</span>
-                </button>
               </div>
 
               {/* Projects Card Grid */}
@@ -1078,21 +1009,11 @@ export function ProfileSettings({
                       <FolderGit2 className="w-6 h-6" />
                     </div>
                     <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                      You haven't uploaded any projects yet
+                      No projects to display yet
                     </p>
                     <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                      Showcase your coursework builds, hackathon creations, and engineering prototypes to build an impressive student portfolio.
+                      Your coursework and project portfolio will appear here.
                     </p>
-                    <div className="pt-2">
-                      <button
-                        type="button"
-                        onClick={handleOpenComposer}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-navy-600 hover:bg-navy-700 text-white shadow-sm transition-colors"
-                      >
-                        <PlusCircle className="w-4 h-4" />
-                        <span>Upload Your First Project</span>
-                      </button>
-                    </div>
                   </div>
                 ) : (
                   projects.map(proj => {
@@ -1206,24 +1127,40 @@ export function ProfileSettings({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-                          Full Name <span className="text-rose-500 font-bold">*</span>
+                          Full Name (Permanent)
                         </label>
                         <input
                           type="text"
                           value={profile.name}
-                          onChange={(e) => setProfile(prev => ({ ...prev, name: e.target.value }))}
-                          required
-                          aria-invalid={Boolean(formErrors.name)}
-                          aria-describedby={formErrors.name ? 'profile-name-error' : undefined}
-                          className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border ${
-                            formErrors.name ? 'border-rose-500 ring-2 ring-rose-500/30' : 'border-slate-200 dark:border-slate-700'
-                          } text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500`}
+                          disabled
+                          readOnly
+                          title="Name is locked to your official college record"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed"
                         />
-                        {formErrors.name && (
-                          <p id="profile-name-error" className="mt-1 text-xs text-rose-600" role="alert">
-                            {formErrors.name}
-                          </p>
-                        )}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                          Father's Name
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Enter father's full name"
+                          value={profile.fathersName}
+                          onChange={(e) => setProfile(prev => ({ ...prev, fathersName: e.target.value }))}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                          College Roll No / PRN
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 2024BCA042"
+                          value={profile.rollNo}
+                          onChange={(e) => setProfile(prev => ({ ...prev, rollNo: e.target.value }))}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500"
+                        />
                       </div>
                       <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
@@ -1310,34 +1247,45 @@ export function ProfileSettings({
 
                       <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-                          Blood Group
+                          Gender
                         </label>
                         <select
-                          value={profile.blood}
-                          onChange={(e) => setProfile(prev => ({ ...prev, blood: e.target.value }))}
+                          value={profile.gender}
+                          onChange={(e) => setProfile(prev => ({ ...prev, gender: e.target.value }))}
                           className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500"
                         >
-                          <option value="">None</option>
-                          <option value="A+">A+</option>
-                          <option value="A-">A-</option>
-                          <option value="B+">B+</option>
-                          <option value="B-">B-</option>
-                          <option value="AB+">AB+</option>
-                          <option value="AB-">AB-</option>
-                          <option value="O+">O+</option>
-                          <option value="O-">O-</option>
+                          <option value="">Select</option>
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                          <option value="Other">Other</option>
                         </select>
                       </div>
 
                       <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-                          Personal Email
+                          Graduation Year
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={10}
+                          placeholder="e.g. 2027"
+                          value={profile.graduationYear}
+                          onChange={(e) => setProfile(prev => ({ ...prev, graduationYear: e.target.value }))}
+                          className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                          Login Email (Permanent)
                         </label>
                         <input
                           type="email"
                           value={profile.personalEmail}
-                          onChange={(e) => setProfile(prev => ({ ...prev, personalEmail: e.target.value }))}
-                          className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500"
+                          disabled
+                          readOnly
+                          title="Login email cannot be changed"
+                          className="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 cursor-not-allowed"
                         />
                       </div>
                     </div>
@@ -1492,8 +1440,6 @@ export function ProfileSettings({
                             <option value="4th Semester">4th Sem</option>
                             <option value="5th Semester">5th Sem</option>
                             <option value="6th Semester">6th Sem</option>
-                            <option value="7th Semester">7th Sem</option>
-                            <option value="8th Semester">8th Sem</option>
                           </select>
                           {formErrors.semester && (
                             <p id="profile-semester-error" className="mt-1 text-xs text-rose-600" role="alert">
@@ -1504,12 +1450,11 @@ export function ProfileSettings({
 
                         <div>
                           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-                            Section <span className="text-rose-500 font-bold">*</span>
+                            Section
                           </label>
                           <select
                             value={profile.section}
                             onChange={(e) => setProfile(prev => ({ ...prev, section: e.target.value }))}
-                            required
                             aria-invalid={Boolean(formErrors.section)}
                             aria-describedby={formErrors.section ? 'profile-section-error' : undefined}
                             className={`w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border ${
@@ -1556,12 +1501,12 @@ export function ProfileSettings({
                           }
                         }}
                         placeholder="e.g. Next.js, Docker, PyTorch"
-                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500"
+                        className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500"
                       />
                       <button
                         type="button"
                         onClick={handleAddSkill}
-                        className="px-4 py-2.5 rounded-xl bg-navy-600 hover:bg-navy-700 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center gap-1.5"
+                        className="profile-add-skill-btn"
                       >
                         <Plus className="w-4 h-4" />
                         <span>Add</span>
@@ -1634,8 +1579,8 @@ export function ProfileSettings({
                     </div>
                   </div>
 
-                  {/* Save & Reset Actions Card */}
-                  <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+                  {/* Desktop Save & Reset Actions Card */}
+                  <div className="hidden lg:block bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
                     <button
                       type="submit"
                       className="profile-save-button"
@@ -1652,10 +1597,11 @@ export function ProfileSettings({
                     </button>
                   </div>
 
-                  {/* Mobile Floating / Sticky Quick Save Bar */}
+                  {/* Mobile / Tablet Sticky Quick Save Bar */}
                   <div className="lg:hidden sticky bottom-4 z-30 p-3 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl flex items-center gap-2">
                     <button
                       type="submit"
+                      style={{ width: 'auto' }}
                       className="profile-save-button flex-1 py-2.5 text-xs font-semibold flex items-center justify-center gap-2"
                     >
                       <Save className="w-4 h-4" />
@@ -1663,8 +1609,9 @@ export function ProfileSettings({
                     </button>
                     <button
                       type="button"
+                      style={{ width: 'auto' }}
                       onClick={handleResetDefaults}
-                      className="profile-reset-button py-2.5 px-3 text-xs"
+                      className="profile-reset-button py-2.5 px-4 text-xs"
                     >
                       Reset
                     </button>
@@ -1677,327 +1624,6 @@ export function ProfileSettings({
 
         </div>
       </main>
-
-      {/* SINGLE-VIEW INSTAGRAM-STYLE PROJECT POST COMPOSER MODAL */}
-      {isComposerOpen && (
-        <div
-          className="profile-popup-layer fixed inset-0 z-[2147483000] overflow-y-auto bg-slate-950/75 backdrop-blur-sm p-2 sm:p-4 md:p-6 flex items-start sm:items-center justify-center overscroll-contain"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIsComposerOpen(false);
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-label="New Project Post"
-        >
-          <form
-            onSubmit={handleShareProject}
-            noValidate
-            className="profile-project-composer bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl max-w-4xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col modal-animate-enter"
-          >
-            {/* Modal Header (Sticky / Non-shrinking) */}
-            <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900 flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsComposerOpen(false)}
-                className="profile-composer-cancel text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 px-2 py-1 rounded-lg transition-colors"
-              >
-                Cancel
-              </button>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
-                New Project Post
-              </h3>
-              <button
-                type="submit"
-                className="profile-composer-share inline-flex text-xs sm:text-sm font-bold text-navy-600 dark:text-indigo-400 hover:text-navy-700 dark:hover:text-indigo-300 px-2.5 py-1 rounded-lg transition-colors"
-              >
-                Share
-              </button>
-            </div>
-
-            {/* Modal Scrollable Body */}
-            <div className="overflow-y-auto flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
-
-              {/* Left Pane: Media Dropzone, Aspect Ratio & Filters */}
-              <div className="lg:col-span-7 bg-slate-100/80 dark:bg-slate-950/70 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex flex-col justify-between gap-4">
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setComposerDragOver(true);
-                  }}
-                  onDragLeave={(e) => {
-                    e.preventDefault();
-                    setComposerDragOver(false);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setComposerDragOver(false);
-                    const file = e.dataTransfer?.files?.[0];
-                    if (file) handleComposerFile(file);
-                  }}
-                  className={`relative w-full min-h-[260px] sm:min-h-[320px] rounded-2xl border-2 border-dashed ${
-                    composerDragOver ? 'border-navy-500 bg-indigo-50/40 dark:bg-indigo-950/20' : 'border-slate-300 dark:border-slate-700'
-                  } bg-white dark:bg-slate-900/90 flex items-center justify-center overflow-hidden transition-all`}
-                >
-                  {!composerState.imageDataUrl && !composerState.useGradientCover ? (
-                    /* Empty Dropzone State */
-                    <div className="p-6 text-center space-y-3.5 max-w-xs mx-auto">
-                      <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 text-navy-600 dark:text-indigo-400 flex items-center justify-center mx-auto shadow-sm">
-                        <PlusCircle className="w-7 h-7" />
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                          Drag project screenshot here
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          or select a cover photo from your device
-                        </p>
-                      </div>
-                      <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => projectImgUploadRef.current?.click()}
-                          className="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-semibold bg-navy-600 hover:bg-navy-700 text-white shadow-sm transition-colors"
-                        >
-                          Select from device
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setComposerState(prev => ({ ...prev, useGradientCover: true, imageDataUrl: '' }))}
-                          className="w-full sm:w-auto px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors"
-                        >
-                          Use Gradient Cover
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    /* Preview State */
-                    <div className="w-full h-full flex flex-col items-center justify-center p-3">
-                      <div
-                        className={`relative w-full ${
-                          composerState.aspectRatio === '4:5'
-                            ? 'aspect-[4/5]'
-                            : composerState.aspectRatio === '1:1'
-                            ? 'aspect-square'
-                            : 'aspect-video'
-                        } max-h-[300px] rounded-xl overflow-hidden shadow-md bg-gradient-to-br from-navy-700 via-indigo-700 to-blue-600 flex items-center justify-center transition-all duration-300`}
-                      >
-                        {composerState.imageDataUrl ? (
-                          <img
-                            src={composerState.imageDataUrl}
-                            alt="Preview"
-                            style={{ filter: FILTER_STYLES[composerState.filter] || 'none' }}
-                            className="w-full h-full object-cover transition-all duration-300"
-                          />
-                        ) : (
-                          <div className="flex flex-col items-center justify-center text-white/95 gap-2 p-4 text-center">
-                            <Code2 className="w-10 h-10" />
-                            <span className="text-xs font-semibold tracking-wide uppercase opacity-90">
-                              Custom Gradient Cover
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Top-Right Quick Actions */}
-                        <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => projectImgUploadRef.current?.click()}
-                            className="px-2.5 py-1 rounded-lg bg-slate-950/70 hover:bg-slate-950 text-white text-[11px] font-medium backdrop-blur-md flex items-center gap-1 transition-colors"
-                          >
-                            <ImagePlus className="w-3 h-3" />
-                            <span>Change Photo</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setComposerState(prev => ({ ...prev, imageDataUrl: '', useGradientCover: false }))}
-                            className="px-2.5 py-1 rounded-lg bg-slate-950/70 hover:bg-rose-600 text-white text-[11px] font-medium backdrop-blur-md flex items-center gap-1 transition-colors"
-                          >
-                            <X className="w-3 h-3" />
-                            <span>Remove</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  <input
-                    type="file"
-                    ref={projectImgUploadRef}
-                    accept="image/*"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) handleComposerFile(file);
-                    }}
-                    className="hidden"
-                  />
-                </div>
-
-                {/* Aspect Ratio & Filter Controls */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <Crop className="w-3.5 h-3.5" />
-                      <span>Aspect Ratio</span>
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {['16:9', '4:5', '1:1'].map(ratio => (
-                        <button
-                          key={ratio}
-                          type="button"
-                          onClick={() => setComposerState(prev => ({ ...prev, aspectRatio: ratio }))}
-                          className={`aspect-pill px-2.5 py-1 rounded-lg text-[11px] transition-colors ${
-                            composerState.aspectRatio === ratio
-                              ? 'font-semibold bg-navy-600 text-white'
-                              : 'font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
-                          {ratio}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Filter Pills */}
-                  <div className="space-y-1.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Photo Filters</span>
-                    </span>
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                      {Object.keys(FILTER_STYLES).map(filterName => (
-                        <button
-                          key={filterName}
-                          type="button"
-                          onClick={() => setComposerState(prev => ({ ...prev, filter: filterName }))}
-                          className={`img-filter-pill px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap transition-colors ${
-                            composerState.filter === filterName
-                              ? 'font-semibold bg-navy-600 text-white'
-                              : 'font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
-                          {filterName}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Pane: Author, Title, Description, Tech Tags & Link */}
-              <div className="lg:col-span-5 p-4 sm:p-6 flex flex-col justify-between space-y-4">
-                <div className="space-y-4">
-                  {/* Author Header */}
-                  <div className="flex items-center gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
-                    <ProfileAvatar
-                      src={profile.avatar || DEFAULT_STUDENT_AVATAR}
-                      name={profile.name}
-                      alt={profile.name}
-                      className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-slate-700"
-                      style={{ width: '2.25rem', height: '2.25rem' }}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
-                        {profile.name}
-                      </p>
-                      <p className="text-[11px] text-slate-400">Posting to Student Portfolio</p>
-                    </div>
-                  </div>
-
-                  {/* Project Title * */}
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Project Title <span className="text-rose-500 font-bold">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={composerState.title}
-                      onChange={(e) => setComposerState(prev => ({ ...prev, title: e.target.value }))}
-                      placeholder="e.g., Campus Smart Attendance System"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500"
-                    />
-                  </div>
-
-                  {/* Caption / Description with Counter */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        Caption / Description
-                      </label>
-                      <span className="text-[11px] text-slate-400 font-medium">
-                        {composerState.description.length} / 500
-                      </span>
-                    </div>
-                    <textarea
-                      rows={4}
-                      maxLength={500}
-                      value={composerState.description}
-                      onChange={(e) => setComposerState(prev => ({ ...prev, description: e.target.value }))}
-                      placeholder="Write a caption about what you built, how it works, and key highlights..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500 resize-none"
-                    />
-                  </div>
-
-                  {/* Tech Stack / Tags */}
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Tech Stack / Tags
-                    </label>
-                    <input
-                      type="text"
-                      value={composerState.tech}
-                      onChange={(e) => setComposerState(prev => ({ ...prev, tech: e.target.value }))}
-                      placeholder="React, Node.js, MongoDB (comma-separated)"
-                      className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500"
-                    />
-                    {composerState.tech && (
-                      <div className="flex flex-wrap gap-1.5 mt-2">
-                        {composerState.tech.split(',').map(t => t.trim()).filter(Boolean).map((t, idx) => (
-                          <span
-                            key={idx}
-                            className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 dark:bg-indigo-500/15 text-navy-600 dark:text-indigo-300"
-                          >
-                            #{t}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Project / Live Link */}
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Project / Live Link
-                    </label>
-                    <div className="relative">
-                      <Link className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="url"
-                        value={composerState.demoUrl}
-                        onChange={(e) => setComposerState(prev => ({ ...prev, demoUrl: e.target.value }))}
-                        placeholder="https://my-project.vercel.app (optional)"
-                        className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Mobile Bottom Share Button */}
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 lg:hidden">
-                  <button
-                    type="submit"
-                    className="w-full py-2.5 rounded-xl text-sm font-semibold bg-navy-600 hover:bg-navy-700 text-white shadow-sm flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <Send className="w-4 h-4" />
-                    <span>Share Project</span>
-                  </button>
-                </div>
-              </div>
-
-            </div>
-          </form>
-        </div>
-      )}
 
       {/* PROJECT DETAIL MODAL */}
       {selectedProject && (
@@ -2059,7 +1685,7 @@ export function ProfileSettings({
               <button
                 type="button"
                 onClick={() => setSelectedProject(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors"
+                className="px-4 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
               >
                 Close
               </button>
@@ -2085,17 +1711,25 @@ export function ProfileSettings({
 
 // ADMIN PROFILE & PHOTO SETTINGS
 // ========================================================
-export function AdminProfileSettings({ session, state, setState, notify, onLogout }) {
+export function AdminProfileSettings({ session, state, setState, notify, onLogout, navigate }) {
   const fileInputRef = useRef(null);
   const [avatar, setAvatar] = useState(
     session?.avatar || session?.admin?.avatar || DEFAULT_ADMIN_AVATAR
   );
-  const [name, setName] = useState(session?.name || session?.admin?.name || 'Podar Administrator');
+  const [name] = useState(session?.name || session?.admin?.name || 'Podar Administrator');
   const [phone, setPhone] = useState(session?.adminPhone || session?.admin?.phone || '');
   const [department, setDepartment] = useState(session?.department || session?.admin?.department || 'Career & Placement Cell');
-  const [role, setRole] = useState(session?.adminRole || session?.admin?.role || 'Super Admin');
+  const [role] = useState(session?.adminRole || session?.admin?.role || 'Super Admin');
   const email = session?.email || session?.admin?.email || '';
+  const permissions = Array.isArray(session?.admin?.permissions)
+    ? session.admin.permissions
+    : ['all', 'manage_students', 'manage_courses', 'manage_certificates', 'manage_opportunities', 'manage_internships', 'manage_placements', 'manage_admins'];
   const [saving, setSaving] = useState(false);
+
+  const studentsCount = (state?.students || []).length;
+  const coursesCount = (state?.courses || []).length;
+  const careersCount = (state?.placements || []).length + (state?.internships || []).length + (state?.opportunities || []).length;
+  const isFullAccess = permissions.includes('all') || email.toLowerCase() === 'admin@podar.edu' || email.toLowerCase() === 'jatp22316@gmail.com';
 
   // Compress & handle photo upload
   const handlePhotoUpload = (e) => {
@@ -2204,171 +1838,195 @@ export function AdminProfileSettings({ session, state, setState, notify, onLogou
   };
 
   return (
-    <div className="minimal-admin-container" style={{ maxWidth: '780px' }}>
-      <div className="minimal-admin-header">
-        <div>
-          <h2 className="minimal-admin-title">Admin Profile</h2>
-          <p className="minimal-admin-subtitle">Your official administrator identity and profile photo.</p>
-        </div>
-        <button
-          type="button"
-          className="minimal-btn-secondary"
-          onClick={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new CustomEvent('podar-route-change', { detail: { page: 'profile', params: { tab: 'directory' } } }));
-            }
-          }}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-        >
-          <Users size={15} />
-          <span>Browse Campus Profiles</span>
-        </button>
-      </div>
+    <div className="cas-root">
+      <div className="cas-hub" style={{ paddingTop: 4 }}>
+        <input
+          type="file"
+          ref={fileInputRef}
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={handlePhotoUpload}
+        />
 
-      <div className="minimal-item-row" style={{ flexDirection: 'column', alignItems: 'stretch', padding: '24px' }}>
-        {/* Photo Upload Card */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', paddingBottom: '20px', borderBottom: '1px solid #f3f4f6', flexWrap: 'wrap' }}>
-          <div
-            style={{ position: 'relative', cursor: 'pointer' }}
-            onClick={() => fileInputRef.current?.click()}
-            title="Click to change profile photo"
-          >
-            <ProfileAvatar
-              name={name}
-              src={avatar || DEFAULT_ADMIN_AVATAR}
-              alt="Admin Profile"
-              style={{
-                width: '88px',
-                height: '88px',
-                borderRadius: '50%',
-                objectFit: 'cover',
-                border: '2px solid #e5e7eb',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.06)'
-              }}
-            />
-            <div
-              style={{
-                position: 'absolute',
-                bottom: '0',
-                right: '0',
-                background: '#111827',
-                color: '#ffffff',
-                border: '2px solid #ffffff',
-                borderRadius: '50%',
-                width: '28px',
-                height: '28px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                pointerEvents: 'none'
-              }}
-            >
-              <Camera size={13} />
-            </div>
-          </div>
-
-          <div>
-            <h4 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: '700', color: '#111827' }}>
-              Administrator Profile Photo
-            </h4>
-            <p style={{ margin: '0 0 10px 0', fontSize: '12.5px', color: '#6b7280' }}>
-              Upload a clear photo for official recognition in the portal and navigation bar.
-            </p>
-
-            <input
-              type="file"
-              ref={fileInputRef}
-              accept="image/*"
-              style={{ display: 'none' }}
-              onChange={handlePhotoUpload}
-            />
-
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button
-                type="button"
-                className="minimal-btn-secondary"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Camera size={13} style={{ display: 'inline', marginRight: '5px', verticalAlign: 'middle' }} />
-                {avatar !== DEFAULT_ADMIN_AVATAR ? 'Change Photo' : 'Upload Photo'}
+        {/* Top Header */}
+        <header className="cas-hub-header" style={{ marginBottom: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            {navigate && (
+              <button type="button" className="cas-btn cas-btn-sm" onClick={() => navigate('dashboard')}>
+                <ArrowLeft size={14} strokeWidth={1.5} />
+                <span>Dashboard</span>
               </button>
-              {avatar !== DEFAULT_ADMIN_AVATAR && (
-                <button
-                  type="button"
-                  className="minimal-btn-action delete"
-                  onClick={handleRemovePhoto}
+            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div
+                style={{ position: 'relative', cursor: 'pointer' }}
+                onClick={() => fileInputRef.current?.click()}
+                title="Click to change profile photo"
+              >
+                <ProfileAvatar
+                  name={name}
+                  src={avatar || DEFAULT_ADMIN_AVATAR}
+                  alt="Admin Profile"
+                  style={{
+                    width: 52,
+                    height: 52,
+                    borderRadius: '50%',
+                    objectFit: 'cover',
+                    border: '1px solid var(--cas-border)'
+                  }}
+                />
+                <span
+                  style={{
+                    position: 'absolute',
+                    bottom: -2,
+                    right: -2,
+                    background: 'var(--cas-accent-dark)',
+                    color: '#ffffff',
+                    border: '2px solid #ffffff',
+                    borderRadius: '50%',
+                    width: 22,
+                    height: 22,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
                 >
-                  <Trash2 size={13} />
-                  Reset
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Profile Details Form */}
-        <form onSubmit={handleSaveProfile} style={{ marginTop: '20px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <div className="minimal-form-group">
-              <label>Official Name *</label>
-              <input
-                type="text"
-                value={name}
-                onChange={e => setName(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="minimal-form-group">
-              <label>Official Email (Permanent)</label>
-              <input
-                type="email"
-                value={email}
-                disabled
-                style={{ background: '#f9fafb', color: '#6b7280', cursor: 'not-allowed' }}
-              />
-            </div>
-
-            <div className="minimal-form-group">
-              <label>Registered Mobile Number</label>
-              <input
-                type="tel"
-                value={phone}
-                maxLength={10}
-                onChange={e => setPhone(e.target.value.replace(/\D/g, ''))}
-              />
-            </div>
-
-            <div className="minimal-form-group">
-              <label>Role</label>
-              <input
-                type="text"
-                value={role}
-                disabled
-                style={{ background: '#f9fafb', color: '#6b7280', cursor: 'not-allowed' }}
-              />
-            </div>
-
-            <div className="minimal-form-group" style={{ gridColumn: 'span 2' }}>
-              <label>Department / Cell</label>
-              <input
-                type="text"
-                value={department}
-                onChange={e => setDepartment(e.target.value)}
-              />
+                  <Camera size={11} />
+                </span>
+              </div>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <h1 className="cas-hub-title">{name}</h1>
+                  <span className="cas-status-pill">
+                    <span className="cas-dot cas-dot-emerald" />
+                    <span>{role}</span>
+                  </span>
+                </div>
+                <span style={{ fontSize: 12.5, color: 'var(--cas-muted)' }}>
+                  {department} · {email || 'Administrator'}
+                </span>
+              </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #f3f4f6' }}>
-            <button
-              type="submit"
-              className="minimal-btn-primary"
-              disabled={saving}
-            >
-              {saving ? 'Saving...' : 'Save Profile Changes'}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="cas-btn cas-btn-sm" onClick={() => fileInputRef.current?.click()}>
+              <Camera size={14} strokeWidth={1.5} />
+              <span>{avatar !== DEFAULT_ADMIN_AVATAR ? 'Change Photo' : 'Upload Photo'}</span>
             </button>
+            {avatar !== DEFAULT_ADMIN_AVATAR && (
+              <button type="button" className="cas-btn cas-btn-sm cas-btn-danger" onClick={handleRemovePhoto}>
+                <Trash2 size={14} strokeWidth={1.5} />
+                <span>Reset Photo</span>
+              </button>
+            )}
           </div>
-        </form>
+        </header>
+
+        {/* 4 Minimal KPI Tiles */}
+        <section className="admin-kpi-grid" aria-label="Admin Workspace Metrics">
+          <button type="button" className="admin-kpi-tile" onClick={() => navigate?.('students')}>
+            <span className="admin-kpi-label">Students Managed</span>
+            <strong className="admin-kpi-val">{studentsCount}</strong>
+          </button>
+          <button type="button" className="admin-kpi-tile" onClick={() => navigate?.('courses')}>
+            <span className="admin-kpi-label">Courses Published</span>
+            <strong className="admin-kpi-val">{coursesCount}</strong>
+          </button>
+          <button type="button" className="admin-kpi-tile" onClick={() => navigate?.('placements')}>
+            <span className="admin-kpi-label">Career Listings</span>
+            <strong className="admin-kpi-val">{careersCount}</strong>
+          </button>
+          <div className="admin-kpi-tile">
+            <span className="admin-kpi-label">Access Level</span>
+            <strong className="admin-kpi-val" style={{ fontSize: 18 }}>{isFullAccess ? 'Full Access' : `${permissions.length} Modules`}</strong>
+          </div>
+        </section>
+
+        {/* 2-Column Split: Details Form + Governance & Permissions */}
+        <div className="cas-wizard-grid admin-detail-split">
+          <section className="cas-card">
+            <strong style={{ fontSize: 14, display: 'block', marginBottom: 14, color: 'var(--cas-ink)' }}>
+              Administrator Account Details
+            </strong>
+            <form onSubmit={handleSaveProfile}>
+              <div className="admin-detail-fields" style={{ marginBottom: 14 }}>
+                <div className="cas-field" style={{ marginBottom: 0 }}>
+                  <label>Official Name (Permanent)</label>
+                  <input className="cas-input" type="text" value={name} disabled readOnly style={{ background: 'var(--cas-subtle)', color: 'var(--cas-muted)' }} />
+                </div>
+                <div className="cas-field" style={{ marginBottom: 0 }}>
+                  <label>Official Email (Permanent)</label>
+                  <input className="cas-input" type="email" value={email} disabled readOnly style={{ background: 'var(--cas-subtle)', color: 'var(--cas-muted)' }} />
+                </div>
+                <div className="cas-field" style={{ marginBottom: 0 }}>
+                  <label>Role</label>
+                  <input className="cas-input" type="text" value={role} disabled readOnly style={{ background: 'var(--cas-subtle)', color: 'var(--cas-muted)' }} />
+                </div>
+                <div className="cas-field" style={{ marginBottom: 0 }}>
+                  <label>Registered Mobile Number</label>
+                  <input
+                    className="cas-input"
+                    type="tel"
+                    value={phone}
+                    maxLength={10}
+                    onChange={e => setPhone(e.target.value.replace(/\D/g, ''))}
+                  />
+                </div>
+              </div>
+
+              <div className="cas-field">
+                <label>Department / Cell</label>
+                <input
+                  className="cas-input"
+                  type="text"
+                  value={department}
+                  onChange={e => setDepartment(e.target.value)}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 12, borderTop: '1px solid var(--cas-border)' }}>
+                <button type="submit" className="cas-btn cas-btn-primary" disabled={saving}>
+                  {saving ? 'Saving…' : 'Save Profile Changes'}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section className="cas-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <strong style={{ fontSize: 14, color: 'var(--cas-ink)' }}>
+              Permissions &amp; Session
+            </strong>
+
+            <div>
+              <span className="cas-kpi-label" style={{ display: 'block', marginBottom: 8 }}>Module Permissions</span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {(isFullAccess
+                  ? ['Students', 'Courses', 'Certificates', 'Opportunities', 'Internships', 'Placements', 'Administrators']
+                  : permissions
+                ).map(perm => (
+                  <span key={perm} className="cas-status-pill">
+                    <span className="cas-dot cas-dot-emerald" />
+                    <span>{String(perm).replace(/^manage_/, '').replace(/_/g, ' ')}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ paddingTop: 12, borderTop: '1px solid var(--cas-border)', fontSize: 12.5, color: 'var(--cas-muted)' }}>
+              <div>Account ID: <strong style={{ color: 'var(--cas-ink)', fontFamily: 'monospace' }}>{session?.id || 'admin'}</strong></div>
+              <div style={{ marginTop: 4 }}>Status: <strong style={{ color: '#059669' }}>Active</strong></div>
+            </div>
+
+            {onLogout && (
+              <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid var(--cas-border)' }}>
+                <button type="button" className="cas-btn cas-btn-danger" onClick={onLogout}>
+                  Sign Out
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
       </div>
     </div>
   );

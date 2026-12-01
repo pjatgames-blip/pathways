@@ -1,15 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { matchesSearchFields, normalizeSearchText } from './searchUtils.js';
 import {
   Search,
   X,
   Clock,
-  History,
-  TrendingUp,
-  Trash2,
   ArrowLeft,
   CornerDownLeft,
-  ChevronRight,
   Sparkles,
   BookOpen,
   Briefcase,
@@ -19,56 +15,29 @@ import {
   BarChart3,
   Trophy,
   ShieldCheck,
-  MessageSquareText,
   LayoutDashboard,
   Users,
   UserRound,
   Award,
   Compass,
-  Target
+  Target,
+  Trash2
 } from 'lucide-react';
 
-const SEARCH_HISTORY_STORAGE_KEY = 'podar_youtube_search_history_v2';
+const HISTORY_KEY = 'podar_global_search_history_v3';
 
-const DEFAULT_RECENT_SEARCHES = [
-  'Meta Front-End Developer Specialization',
-  'AWS Certified Cloud Practitioner Track',
-  'AI Career Coach',
-  'P-CARE Employability Score Breakdown',
-  'Resume ATS Optimizer'
-];
-
-const TRENDING_TOPICS = [
-  { text: 'Meta Front-End Developer', tag: 'Course', page: 'courses' },
-  { text: 'AWS Cloud Practitioner', tag: 'Certification', page: 'courses' },
-  { text: 'AI Career Coach', tag: 'Tool', page: 'coach' },
-  { text: 'TCS Campus Hiring 2026', tag: 'Placement', page: 'placements' },
-  { text: 'Smart India Hackathon', tag: 'Hackathon', page: 'opportunities' },
-  { text: 'Resume ATS Optimizer', tag: 'Tool', page: 'resume' }
-];
-
-// Helper to highlight matching keyword in search results
 function HighlightMatch({ text, query }) {
   if (!query || !text) return <>{text}</>;
   const terms = normalizeSearchText(query).split(/\s+/).filter(Boolean).sort((a, b) => b.length - a.length);
   if (!terms.length) return <>{text}</>;
-
   try {
-    const escaped = terms.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    const escaped = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
     const regex = new RegExp(`(${escaped})`, 'gi');
     const testRegex = new RegExp(escaped, 'i');
-    const parts = String(text).split(regex);
-
     return (
       <>
-        {parts.map((part, i) =>
-          testRegex.test(part) ? (
-            <mark key={i} className="yt-search-highlight">
-              {part}
-            </mark>
-          ) : (
-            part
-          )
+        {String(text).split(regex).map((part, i) =>
+          testRegex.test(part) ? <mark key={i} className="gs-mark">{part}</mark> : part
         )}
       </>
     );
@@ -78,746 +47,462 @@ function HighlightMatch({ text, query }) {
 }
 
 export function GlobalSearch({ session, state, navigate, notify }) {
+  const isAdmin = session?.role === 'admin';
   const [query, setQuery] = useState('');
   const [activeTab, setActiveTab] = useState('all');
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [isFocused, setIsFocused] = useState(false);
-  const [isMobileSearchActive, setIsMobileSearchActive] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [history, setHistory] = useState(() => {
     try {
-      const saved = localStorage.getItem(SEARCH_HISTORY_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : DEFAULT_RECENT_SEARCHES;
-    } catch {
-      return DEFAULT_RECENT_SEARCHES;
-    }
-  });
-
-  const [liveProjects, setLiveProjects] = useState(() => {
-    try {
-      const localProjects = JSON.parse(localStorage.getItem('podar_local_projects') || '[]');
-      return Array.isArray(localProjects) ? localProjects : [];
+      const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      return Array.isArray(saved) ? saved : [];
     } catch {
       return [];
     }
   });
+  const [liveProjects, setLiveProjects] = useState([]);
   const [liveCertificates, setLiveCertificates] = useState([]);
 
   const containerRef = useRef(null);
   const inputRef = useRef(null);
   const mobileInputRef = useRef(null);
-  // Fetch live projects from PHP API
+
   useEffect(() => {
-    fetch('/api/projects')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.posts && Array.isArray(data.posts)) {
-          let localProjects = [];
-          try {
-            const saved = JSON.parse(localStorage.getItem('podar_local_projects') || '[]');
-            if (Array.isArray(saved)) localProjects = saved;
-          } catch {}
-          const ids = new Set(data.posts.map(project => String(project.id)));
-          setLiveProjects([...data.posts, ...localProjects.filter(project => !ids.has(String(project.id)))]);
-        }
+    fetch('/api/projects', { credentials: 'same-origin' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (Array.isArray(data?.posts)) setLiveProjects(data.posts);
+      })
+      .catch(() => {});
+
+    fetch('/api/certificates', { credentials: 'same-origin' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (Array.isArray(data)) setLiveCertificates(data);
       })
       .catch(() => {});
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
-    try {
-      const saved = JSON.parse(localStorage.getItem('podar_local_projects') || '[]');
-      if (Array.isArray(saved)) {
-        setLiveProjects(prev => {
-          const savedIds = new Set(saved.map(project => String(project.id)));
-          return [...saved, ...prev.filter(project => !savedIds.has(String(project.id)))];
-        });
-      }
-    } catch {}
-  }, [isOpen]);
-
-  // Fetch live certificates from PHP API
-  useEffect(() => {
-    fetch('/api/certificates')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setLiveCertificates(data);
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  // Save history helper
-  const saveHistory = (term) => {
-    if (!term || !term.trim()) return;
-    const clean = term.trim();
-    setHistory((prev) => {
-      const filtered = prev.filter((item) => item.toLowerCase() !== clean.toLowerCase());
-      const updated = [clean, ...filtered].slice(0, 8);
-      try {
-        localStorage.setItem(SEARCH_HISTORY_STORAGE_KEY, JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
-  };
-
-  const removeHistoryItem = (term, e) => {
-    e?.stopPropagation();
-    setHistory((prev) => {
-      const updated = prev.filter((item) => item !== term);
-      try {
-        localStorage.setItem(SEARCH_HISTORY_STORAGE_KEY, JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
-  };
-
-  const clearAllHistory = (e) => {
-    e?.stopPropagation();
-    setHistory([]);
-    try {
-      localStorage.removeItem(SEARCH_HISTORY_STORAGE_KEY);
-    } catch {}
-    notify?.('Search history cleared.');
-  };
-
-  // Keyboard shortcut: Ctrl+K or Cmd+K to focus, Esc to close
-  useEffect(() => {
-    const handleKeyDown = (e) => {
+    const onKey = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (window.matchMedia('(max-width: 768px)').matches) {
-          setIsMobileSearchActive(true);
-          setTimeout(() => mobileInputRef.current?.focus(), 0);
+          setMobileOpen(true);
+          setIsOpen(true);
+          setTimeout(() => mobileInputRef.current?.focus(), 40);
         } else {
-          inputRef.current?.focus();
+          setIsOpen(true);
+          setTimeout(() => inputRef.current?.focus(), 20);
         }
-        setIsOpen(true);
-      } else if (e.key === 'Escape') {
+      } else if (e.key === 'Escape' && isOpen) {
         setIsOpen(false);
-        setIsMobileSearchActive(false);
+        setMobileOpen(false);
         inputRef.current?.blur();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen]);
 
-  // Click outside listener
   useEffect(() => {
-    const handleClickOutside = (e) => {
+    const onOutside = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
         setIsOpen(false);
-        setIsFocused(false);
       }
     };
-    document.addEventListener('pointerdown', handleClickOutside);
-    return () => document.removeEventListener('pointerdown', handleClickOutside);
+    document.addEventListener('pointerdown', onOutside);
+    return () => document.removeEventListener('pointerdown', onOutside);
   }, []);
+
+  const saveHistory = (term) => {
+    const clean = (term || '').trim();
+    if (!clean) return;
+    setHistory(prev => {
+      const next = [clean, ...prev.filter(x => x.toLowerCase() !== clean.toLowerCase())].slice(0, 6);
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const removeHistory = (term, e) => {
+    e?.stopPropagation();
+    setHistory(prev => {
+      const next = prev.filter(x => x !== term);
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const clearHistory = (e) => {
+    e?.stopPropagation();
+    setHistory([]);
+    try { localStorage.removeItem(HISTORY_KEY); } catch {}
+  };
+
+  const pages = useMemo(() => {
+    if (isAdmin) {
+      return [
+        { id: 'dashboard', title: 'Admin Dashboard', desc: 'Executive overview & analytics', category: 'Admin', icon: LayoutDashboard },
+        { id: 'students', title: 'Student Directory', desc: 'Enrolled accounts & CSV signup roster', category: 'Admin', icon: Users },
+        { id: 'courses', title: 'Course Studio', desc: 'Courses, drafts & click analytics', category: 'Admin', icon: BookOpen },
+        { id: 'placements', title: 'Placements Studio', desc: 'Campus placement drives & packages', category: 'Admin', icon: Building2 },
+        { id: 'internships', title: 'Internships Studio', desc: 'Verified internships & stipends', category: 'Admin', icon: Briefcase },
+        { id: 'opportunities', title: 'Opportunities Studio', desc: 'Hackathons & competitions', category: 'Admin', icon: Trophy },
+        { id: 'certificates', title: 'Certificates', desc: 'Verify student credentials', category: 'Admin', icon: Award },
+        { id: 'projects', title: 'Student Projects Platform', desc: 'Moderate student portfolios & reports', category: 'Admin', icon: Target },
+        { id: 'admins', title: 'Administrators', desc: 'Staff accounts & permissions', category: 'Admin', icon: ShieldCheck }
+      ];
+    }
+    return [
+      { id: 'dashboard', title: 'Dashboard', desc: 'Overview & readiness score', category: 'Overview', icon: LayoutDashboard },
+      { id: 'courses', title: 'Course Catalog', desc: 'Browse & enroll in certified courses', category: 'Academics', icon: BookOpen },
+      { id: 'coach', title: 'AI Career Coach', desc: 'Interview & career guidance', category: 'AI Tools', icon: Sparkles },
+      { id: 'roadmap', title: 'Learning Roadmap', desc: 'Career milestones & skills', category: 'Roadmap', icon: Compass },
+      { id: 'score', title: 'P-CARE Score', desc: 'Employability score breakdown', category: 'Assessment', icon: BarChart3 },
+      { id: 'resume', title: 'Resume Builder', desc: 'Create & export ATS resume', category: 'Career', icon: FileText },
+      { id: 'projects', title: 'Student Projects', desc: 'Explore & share student projects', category: 'Portfolio', icon: Target },
+      { id: 'certificates', title: 'Certificates', desc: 'Verified credentials & badges', category: 'Portfolio', icon: Trophy },
+      { id: 'placements', title: 'Placement Centre', desc: 'Campus drives & offers', category: 'Careers', icon: Building2 },
+      { id: 'internships', title: 'Internships', desc: 'Verified internship openings', category: 'Careers', icon: GraduationCap },
+      { id: 'opportunities', title: 'Opportunities', desc: 'Hackathons & fellowships', category: 'Careers', icon: Briefcase },
+      { id: 'passport', title: 'Career Passport', desc: 'Digital QR career identity', category: 'Portfolio', icon: Award },
+      { id: 'profile', title: 'Profile & Settings', desc: 'Personal details & preferences', category: 'Account', icon: UserRound }
+    ];
+  }, [isAdmin]);
+
+  const coursesData = useMemo(() => (state?.courses || []).map(c => ({
+    id: c.id,
+    title: c.title,
+    desc: `${c.issuer || 'Podar Pathways'} · ${c.targetCourse || 'All'}`,
+    page: 'courses',
+    category: c.visibility || 'Course',
+    icon: BookOpen
+  })), [state?.courses]);
+
+  const careerData = useMemo(() => [
+    ...(state?.placements || []).map(p => ({
+      id: p.id,
+      title: `${p.role || p.company} — ${p.company || ''}`,
+      desc: [p.package, p.location, p.date].filter(Boolean).join(' · '),
+      page: 'placements',
+      category: 'Placement',
+      icon: Building2
+    })),
+    ...(state?.internships || []).map(i => ({
+      id: i.id,
+      title: `${i.role || i.company} — ${i.company || ''}`,
+      desc: [i.stipend, i.duration, i.location].filter(Boolean).join(' · '),
+      page: 'internships',
+      category: 'Internship',
+      icon: Briefcase
+    })),
+    ...(state?.opportunities || []).map(o => ({
+      id: o.id,
+      title: o.title || 'Opportunity',
+      desc: [o.organizer, o.prize, o.deadline].filter(Boolean).join(' · '),
+      page: 'opportunities',
+      category: 'Opportunity',
+      icon: Trophy
+    }))
+  ], [state?.placements, state?.internships, state?.opportunities]);
+
+  const projectData = useMemo(() => liveProjects.map(p => ({
+    id: p.id,
+    title: p.title,
+    desc: `${p.studentName || 'Student'} · ${p.category || 'Project'}`,
+    page: 'projects',
+    category: p.category || 'Project',
+    icon: Target
+  })), [liveProjects]);
+
+  const certData = useMemo(() => liveCertificates.map(c => ({
+    id: c.id,
+    title: c.programTitle || 'Certificate',
+    desc: `${c.studentName || 'Student'} · ${c.status || 'pending'}`,
+    page: 'certificates',
+    category: c.status === 'verified' ? 'Verified' : 'Certificate',
+    icon: Award
+  })), [liveCertificates]);
+
+  const studentData = useMemo(() => (isAdmin ? (state?.students || []).map(s => ({
+    id: s.id,
+    title: s.name,
+    desc: [s.course, s.semester, s.email || s.phone].filter(Boolean).join(' · '),
+    page: `admin-student:${s.id}`,
+    category: `Score ${Number(s.score || 0)}/100`,
+    icon: UserRound
+  })) : []), [isAdmin, state?.students]);
 
   const q = normalizeSearchText(query);
 
-  // 1. Pages & Workspaces
-  const allPages = [
-    { id: 'dashboard', title: 'Dashboard', desc: 'Overview, stats and readiness score', category: 'Overview', icon: LayoutDashboard },
-    { id: 'coach', title: 'AI Career Coach', desc: 'Ask career questions, interview & resume prep', category: 'AI Tools', icon: Sparkles },
-    { id: 'roadmap', title: 'Learning Roadmap', desc: 'Step-by-step career pathway and milestones', category: 'Roadmap', icon: Compass },
-    { id: 'score', title: 'P-CARE Employability Score', desc: 'Academic & career readiness breakdown (82%)', category: 'Assessments', icon: BarChart3 },
-    { id: 'resume', title: 'Resume Builder', desc: 'Create and AI-optimize your ATS resume', category: 'Career Assets', icon: FileText },
-    { id: 'projects', title: 'Student Projects Platform', desc: 'Instagram-style showcase of peer academic and live projects', category: 'Portfolio', icon: Target },
-    { id: 'courses', title: 'Course Catalog', desc: 'Browse and elect certified partner courses', category: 'Academics', icon: BookOpen },
-    { id: 'certificates', title: 'Certificates & Credentials', desc: 'Verified certifications, courses and badges', category: 'Portfolio', icon: Trophy },
-    { id: 'opportunities', title: 'Opportunities Marketplace', desc: 'Jobs, internships, hackathons and challenges', category: 'Opportunities', icon: Briefcase },
-    { id: 'internships', title: 'Internship Tracker', desc: 'Track ongoing applications & interview rounds', category: 'Opportunities', icon: GraduationCap },
-    { id: 'placements', title: 'Placement Centre', desc: 'Campus placements and company offers', category: 'Opportunities', icon: Building2 },
-    { id: 'passport', title: 'Digital Career Passport', desc: 'Verified digital QR career identity', category: 'Portfolio', icon: Award },
-    { id: 'profile', title: 'Profile & Settings', desc: 'Personal details, career goals and contacts', category: 'Account', icon: UserRound },
-  ];
+  const matches = useMemo(() => {
+    if (!q) return { pages: [], courses: [], career: [], projects: [], certs: [], students: [] };
+    return {
+      courses: coursesData.filter(x => matchesSearchFields(x, q, ['title', 'desc', 'category'])),
+      students: studentData.filter(x => matchesSearchFields(x, q, ['title', 'desc', 'category'])),
+      career: careerData.filter(x => matchesSearchFields(x, q, ['title', 'desc', 'category'])),
+      projects: projectData.filter(x => matchesSearchFields(x, q, ['title', 'desc', 'category'])),
+      certs: certData.filter(x => matchesSearchFields(x, q, ['title', 'desc', 'category'])),
+      pages: pages.filter(x => matchesSearchFields(x, q, ['title', 'desc', 'category']))
+    };
+  }, [q, coursesData, studentData, careerData, projectData, certData, pages]);
 
-  if (session?.role === 'admin') {
-    allPages.unshift(
-      { id: 'students', title: 'Student Directory', desc: 'Manage enrolled student accounts & college roster', category: 'Admin Tools', icon: Users },
-      { id: 'courses', title: 'Manage Courses', desc: 'Publish and manage college courses', category: 'Admin Tools', icon: BookOpen },
-      { id: 'certificates', title: 'Certificates Desk', desc: 'Verify and approve student certificates', category: 'Admin Tools', icon: Trophy },
-      { id: 'projects', title: 'Moderate Projects', desc: 'Review, pin and govern student project submissions', category: 'Admin Tools', icon: Target },
-      { id: 'admins', title: 'Admin Governance', desc: 'User permissions and team administrator roles', category: 'Admin Tools', icon: ShieldCheck },
-      { id: 'admin-profile', title: 'Admin Profile', desc: 'Administrator workspace settings', category: 'Admin Tools', icon: ShieldCheck }
-    );
-  }
+  const tabs = useMemo(() => {
+    const allCount = matches.courses.length + matches.students.length + matches.career.length + matches.projects.length + matches.certs.length + matches.pages.length;
+    const list = [
+      { id: 'all', label: 'All', count: allCount },
+      { id: 'courses', label: 'Courses', count: matches.courses.length },
+      ...(isAdmin ? [{ id: 'students', label: 'Students', count: matches.students.length }] : []),
+      { id: 'career', label: 'Careers', count: matches.career.length },
+      { id: 'projects', label: 'Projects', count: matches.projects.length },
+      { id: 'certs', label: 'Certificates', count: matches.certs.length },
+      { id: 'pages', label: 'Pages', count: matches.pages.length }
+    ];
+    return list;
+  }, [matches, isAdmin]);
 
-  // 2. Opportunities, Internships & Contests
-  const allOpportunities = [
-    ...(Array.isArray(state?.opportunities) ? state.opportunities : []).map(item => ({
-      id: item.id, title: item.title || 'Opportunity', company: item.organizer || item.company || '',
-      tags: [item.category, item.prize, item.deadline, item.mode, item.team, item.summary].filter(Boolean).join(' • '),
-      type: item.category || 'Opportunity', page: 'opportunities', icon: Trophy
-    })),
-    ...(Array.isArray(state?.internships) ? state.internships : []).map(item => ({
-      id: item.id, title: item.role || 'Internship', company: item.company || '',
-      tags: [item.stipend, item.duration, item.location, ...(Array.isArray(item.skills) ? item.skills : []), item.about].filter(Boolean).join(' • '),
-      type: 'Internship', page: 'internships', icon: Briefcase
-    })),
-    ...(Array.isArray(state?.placements) ? state.placements : []).map(item => ({
-      id: item.id, title: item.role || item.company || 'Placement drive', company: item.company || '',
-      tags: [item.package, item.date, item.eligibility, item.location, item.status, item.about].filter(Boolean).join(' • '),
-      type: 'Placement', page: 'placements', icon: Building2
-    }))
-  ];
+  const groups = useMemo(() => {
+    const all = [
+      { id: 'students', title: 'Students', items: matches.students },
+      { id: 'courses', title: 'Courses', items: matches.courses },
+      { id: 'career', title: 'Placements, Internships & Opportunities', items: matches.career },
+      { id: 'projects', title: 'Projects', items: matches.projects },
+      { id: 'certs', title: 'Certificates', items: matches.certs },
+      { id: 'pages', title: 'Pages', items: matches.pages }
+    ];
+    return all
+      .filter(g => (activeTab === 'all' || activeTab === g.id) && g.items.length > 0);
+  }, [matches, activeTab]);
 
-  // 3. Courses (State + Defaults)
-  const defaultCourses = [
-    { id: 'c1', title: 'Career Readiness Foundations', desc: 'Core career curriculum, goal setting & professional ethics', page: 'courses', category: 'Foundation', icon: BookOpen },
-    { id: 'c2', title: 'Google IT Automation with Python', desc: 'Professional Certificate: Automating real-world tasks with Python', page: 'courses', category: 'Professional Cert', icon: BookOpen },
-    { id: 'c3', title: 'Meta Frontend Developer Specialization', desc: 'HTML, CSS, JavaScript, React, UI design & version control', page: 'courses', category: 'Specialization', icon: BookOpen },
-    { id: 'c4', title: 'AWS Certified Cloud Practitioner Track', desc: 'Comprehensive guide to AWS cloud architecture and certifications', page: 'courses', category: 'Cloud Track', icon: BookOpen },
-    { id: 'c5', title: 'Data Structures Masterclass in Java', desc: 'Master coding patterns for top tech interviews', page: 'courses', category: 'Coding Track', icon: BookOpen },
-  ];
+  const flatResults = useMemo(() => groups.flatMap(g => g.items), [groups]);
 
-  const dynamicCourses = (state?.courses || []).map((c) => ({
-    id: c.id,
-    title: c.title,
-    desc: c.description || c.issuer || 'Course shared by your college.',
-    page: 'courses',
-    category: c.issuer || 'College Course',
-    icon: BookOpen
-  }));
-
-  const allCourses = [...defaultCourses, ...dynamicCourses.filter((dc) => !defaultCourses.some((df) => df.title.toLowerCase() === dc.title.toLowerCase()))];
-
-  // 4. Student Projects (Live from PHP API + Fallbacks)
-  const formattedProjects = liveProjects.map((p) => ({
-    id: p.id,
-    title: p.title,
-    desc: `By ${p.studentName} (${p.studentCourse || 'Student'}) • ${p.category || 'Project'} • ${(p.tags || []).join(', ')}`,
-    page: 'projects',
-    category: p.category || 'Student Project',
-    icon: Target,
-    badge: p.category || 'Live Project'
-  }));
-
-  // 5. Certificates (Live from PHP API)
-  const formattedCertificates = liveCertificates.map((c) => ({
-    id: c.id,
-    title: c.programTitle || 'Course Certificate',
-    desc: `Awarded to ${c.studentName} • Status: ${c.status || 'Verified'} • Code: ${c.verificationCode || c.credentialId || 'N/A'}`,
-    page: 'certificates',
-    category: 'Verified Credential',
-    icon: Trophy,
-    badge: c.status === 'verified' ? 'Verified' : 'Under Review'
-  }));
-
-  // 6. Dynamic Students (for admin)
-  const students = session?.role === 'admin'
-    ? (state?.students || []).map((s) => ({
-        id: s.id,
-        title: s.name,
-        desc: `${s.course} • Sem ${s.semester} • ${s.phone} • Score: ${s.score}/100`,
-        page: `admin-student:${s.id}`,
-        category: 'Student Account',
-        icon: UserRound
-      }))
-    : [];
-
-  // 7. Filter items when query is present
-  const matchedPages = q && (activeTab === 'all' || activeTab === 'tools')
-    ? allPages.filter((p) => (activeTab !== 'tools' || ['Overview', 'AI Tools', 'Roadmap', 'Assessments', 'Career Assets', 'Account'].includes(p.category)) && matchesSearchFields(p, q, ['title', 'desc', 'category']))
-    : [];
-
-  const matchedCourses = q && (activeTab === 'all' || activeTab === 'courses')
-    ? allCourses.filter((c) => matchesSearchFields(c, q, ['title', 'desc', 'category']))
-    : [];
-
-  const matchedProjects = q && (activeTab === 'all' || activeTab === 'projects')
-    ? formattedProjects.filter((p) => matchesSearchFields(p, q, ['title', 'desc', 'category']))
-    : [];
-
-  const matchedOpps = q && (activeTab === 'all' || activeTab === 'opportunities')
-    ? allOpportunities.filter((item) => matchesSearchFields(item, q, ['title', 'company', 'tags', 'type']))
-    : [];
-
-  const matchedCerts = q && (activeTab === 'all' || activeTab === 'certificates')
-    ? formattedCertificates.filter((c) => matchesSearchFields(c, q, ['title', 'desc', 'category', 'badge']))
-    : [];
-
-  const matchedStudents = q && (activeTab === 'all' || activeTab === 'students')
-    ? students.filter((s) => matchesSearchFields(s, q, ['title', 'desc', 'category']))
-    : [];
-
-  // Organized categorized groups
-  const groups = [
-    { id: 'courses', title: 'Courses & Certifications', items: matchedCourses, type: 'course' },
-    { id: 'projects', title: 'Student Projects', items: matchedProjects, type: 'project' },
-    { id: 'opps', title: 'Opportunities & Drives', items: matchedOpps, type: 'opp' },
-    { id: 'certificates', title: 'Certificates & Credentials', items: matchedCerts, type: 'cert' },
-    { id: 'pages', title: 'Platform Pages & Tools', items: matchedPages, type: 'page' },
-    { id: 'students', title: 'Student Accounts', items: matchedStudents, type: 'student' }
-  ].filter((g) => g.items.length > 0);
-
-  const flatResults = groups.flatMap((g) => g.items.map((item) => ({ ...item, groupType: g.type })));
-  const totalCount = flatResults.length;
-
-  const handleSelect = (page, itemTitle, historyTerm = itemTitle) => {
-    if (historyTerm || query.trim()) saveHistory(historyTerm || query.trim());
-
-    if (page && navigate) {
-      navigate(page);
-    }
+  const handleSelect = (page, label) => {
+    if (query.trim()) saveHistory(query.trim());
+    else if (label) saveHistory(label);
+    if (page && navigate) navigate(page);
     setIsOpen(false);
-    setIsMobileSearchActive(false);
+    setMobileOpen(false);
     setQuery('');
-    if (notify && itemTitle) {
-      notify(`Navigating to ${itemTitle}`);
-    }
+    if (notify && label) notify(`Opened ${label}`);
   };
 
-  const handleSearchSubmit = (e) => {
-    if (e) e.preventDefault();
-    const trimmed = query.trim();
-    if (!trimmed) {
-      inputRef.current?.focus();
+  const handleSubmit = (e) => {
+    e?.preventDefault();
+    if (!query.trim()) {
       setIsOpen(true);
       return;
     }
-
-    // If a suggestion is highlighted via arrow keys
-    if (flatResults.length > 0 && selectedIndex >= 0 && selectedIndex < flatResults.length) {
-      const selected = flatResults[selectedIndex];
-      handleSelect(selected.page || selected.id, selected.title || selected.name, trimmed);
-      return;
+    const target = flatResults[selectedIndex] || flatResults[0];
+    if (target) {
+      handleSelect(target.page, target.title);
     }
-
-    // If there are search matches, pick the top result
-    if (flatResults.length > 0) {
-      const top = flatResults[0];
-      handleSelect(top.page || top.id, top.title || top.name, trimmed);
-      return;
-    }
-
-    // Smart semantic navigation fallback
-    const lower = normalizeSearchText(trimmed);
-    let targetPage = null;
-    if (lower.includes('project')) {
-      targetPage = 'projects';
-    } else if (lower.includes('course') || lower.includes('meta') || lower.includes('aws') || lower.includes('python') || lower.includes('google')) {
-      targetPage = 'courses';
-    } else if (lower.includes('cert') || lower.includes('badge')) {
-      targetPage = 'certificates';
-    } else if (lower.includes('resume') || lower.includes('cv')) {
-      targetPage = 'resume';
-    } else if (lower.includes('coach') || lower.includes('ai') || lower.includes('chat')) {
-      targetPage = 'coach';
-    } else if (lower.includes('roadmap') || lower.includes('dsa')) {
-      targetPage = 'roadmap';
-    } else if (lower.includes('score') || lower.includes('p-care')) {
-      targetPage = 'score';
-    } else if (lower.includes('intern')) {
-      targetPage = 'internships';
-    } else if (lower.includes('placement') || lower.includes('campus drive')) {
-      targetPage = 'placements';
-    } else if (lower.includes('opportunit') || lower.includes('hackathon') || lower.includes('fellowship') || lower.includes('job')) {
-      targetPage = 'opportunities';
-    } else if (session?.role === 'admin' && (lower.includes('student') || lower.includes('roster'))) {
-      targetPage = 'students';
-    }
-
-    saveHistory(trimmed);
-    if (!targetPage) return;
-    navigate(targetPage);
-
-    setIsOpen(false);
-    setIsMobileSearchActive(false);
-    notify?.(`Searching for "${trimmed}"`);
   };
 
   const handleKeyDown = (e) => {
     if (!isOpen) return;
-
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      if (flatResults.length > 0) {
-        setSelectedIndex((prev) => (prev + 1) % flatResults.length);
-      }
+      if (flatResults.length > 0) setSelectedIndex(i => (i + 1) % flatResults.length);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      if (flatResults.length > 0) {
-        setSelectedIndex((prev) => (prev - 1 + flatResults.length) % flatResults.length);
-      }
+      if (flatResults.length > 0) setSelectedIndex(i => (i - 1 + flatResults.length) % flatResults.length);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      handleSearchSubmit();
+      handleSubmit();
     } else if (e.key === 'Escape') {
       setIsOpen(false);
-      setIsMobileSearchActive(false);
+      setMobileOpen(false);
       inputRef.current?.blur();
     }
   };
-
-  // Filter Tabs
-  const tabs = [
-    { id: 'all', label: 'All', count: totalCount },
-    { id: 'courses', label: 'Courses', count: allCourses.filter((c) => matchesSearchFields(c, q, ['title', 'desc', 'category'])).length },
-    { id: 'projects', label: 'Projects', count: formattedProjects.filter((p) => matchesSearchFields(p, q, ['title', 'desc', 'category'])).length },
-    { id: 'opportunities', label: 'Opportunities', count: allOpportunities.filter((item) => matchesSearchFields(item, q, ['title', 'company', 'tags', 'type'])).length },
-    { id: 'certificates', label: 'Certificates', count: formattedCertificates.filter((c) => matchesSearchFields(c, q, ['title', 'desc', 'category', 'badge'])).length },
-    { id: 'tools', label: 'Tools', count: allPages.filter((p) => ['Overview', 'AI Tools', 'Roadmap', 'Assessments', 'Career Assets', 'Account'].includes(p.category) && matchesSearchFields(p, q, ['title', 'desc', 'category'])).length }
-  ];
-
-  if (session?.role === 'admin') {
-    tabs.push({
-      id: 'students',
-      label: 'Students',
-      count: students.filter((s) => matchesSearchFields(s, q, ['title', 'desc', 'category'])).length
-    });
-  }
 
   let runningIndex = 0;
 
   return (
     <>
-      {/* 1. Mobile Search Trigger Button (Visible only on small screens) */}
+      {/* Mobile Trigger */}
       <button
         type="button"
-        className="yt-mobile-search-trigger"
+        className="gs-mobile-btn"
         onClick={() => {
-          setIsMobileSearchActive(true);
+          setMobileOpen(true);
           setIsOpen(true);
-          setTimeout(() => mobileInputRef.current?.focus(), 80);
+          setTimeout(() => mobileInputRef.current?.focus(), 60);
         }}
         aria-label="Open search"
-        title="Search"
       >
-        <Search size={20} />
+        <Search size={18} strokeWidth={1.75} />
       </button>
 
-      {/* 2. Main YouTube Navbar Search Bar Container */}
-      <div
-        className={`yt-search-container ${isMobileSearchActive ? 'mobile-active' : ''}`}
-        ref={containerRef}
-      >
-        {/* Mobile Back Button (when mobile search is open) */}
-        {isMobileSearchActive && (
+      {/* Main Search Container */}
+      <div className={`gs-container ${mobileOpen ? 'is-mobile-open' : ''}`} ref={containerRef}>
+        {mobileOpen && (
           <button
             type="button"
-            className="yt-mobile-back-btn"
-            onClick={() => {
-              setIsMobileSearchActive(false);
-              setIsOpen(false);
-            }}
-            aria-label="Back"
+            className="gs-mobile-back"
+            onClick={() => { setMobileOpen(false); setIsOpen(false); }}
+            aria-label="Close search"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={18} />
           </button>
         )}
 
-        {/* The YouTube Pill Search Form */}
-        <form
-          className={`yt-search-box ${isFocused || isOpen ? 'is-focused' : ''}`}
-          onSubmit={handleSearchSubmit}
-          role="search"
-        >
-          {/* Left Pill: Input Wrap */}
-          <div className="yt-search-input-wrap">
-            {/* Active search icon inside input on focus (YouTube style) */}
-            <div className={`yt-search-input-icon ${isFocused ? 'active' : ''}`}>
-              <Search size={16} />
-            </div>
-
-            <input
-              ref={isMobileSearchActive ? mobileInputRef : inputRef}
-              type="text"
-              className="yt-search-input"
-              value={query}
-              onChange={(e) => {
-                const val = e.target.value;
-                setQuery(val);
+        <form className={`gs-bar ${isOpen ? 'is-open' : ''}`} onSubmit={handleSubmit} role="search">
+          <Search size={15} strokeWidth={1.75} className="gs-bar-icon" />
+          <input
+            ref={mobileOpen ? mobileInputRef : inputRef}
+            type="text"
+            className="gs-input"
+            value={query}
+            onChange={e => {
+              setQuery(e.target.value);
               setActiveTab('all');
-                setIsOpen(true);
+              setSelectedIndex(0);
+              setIsOpen(true);
+            }}
+            onFocus={() => setIsOpen(true)}
+            onKeyDown={handleKeyDown}
+            placeholder={isAdmin ? 'Search students, courses, pages...' : 'Search courses, projects, careers...'}
+            aria-label="Global search"
+            autoComplete="off"
+            spellCheck="false"
+          />
+          {query && (
+            <button
+              type="button"
+              className="gs-clear"
+              onClick={() => {
+                setQuery('');
+                setActiveTab('all');
                 setSelectedIndex(0);
+                (mobileOpen ? mobileInputRef : inputRef).current?.focus();
               }}
-              onFocus={() => {
-                setIsFocused(true);
-                setIsOpen(true);
-              }}
-              onBlur={() => {
-                setIsFocused(false);
-              }}
-              onKeyDown={handleKeyDown}
-              placeholder="Search courses, projects, certificates..."
-              aria-label="Search"
-              autoComplete="off"
-              spellCheck="false"
-            />
-
-            {/* Clear Button (X) */}
-            {query && (
-              <button
-                type="button"
-                className="yt-search-clear-btn"
-                onClick={() => {
-                  setQuery('');
-                  setActiveTab('all');
-                  setSelectedIndex(0);
-                  (isMobileSearchActive ? mobileInputRef : inputRef).current?.focus();
-                }}
-                title="Clear search"
-                aria-label="Clear search"
-              >
-                <X size={16} />
-              </button>
-            )}
-
-            {/* Ctrl+K shortcut badge (Desktop) */}
-            {!query && !isFocused && (
-              <div className="yt-search-shortcut-badge" title="Press Ctrl+K to search">
-                <span className="yt-kbd">Ctrl</span>
-                <span className="yt-kbd">K</span>
-              </div>
-            )}
-          </div>
-
-          {/* Right Pill: Attached Search Submit Button */}
-          <button
-            type="submit"
-            className="yt-search-btn"
-            title="Search"
-            aria-label="Search"
-          >
-            <Search size={19} />
-          </button>
+              aria-label="Clear search"
+            >
+              <X size={14} />
+            </button>
+          )}
         </form>
 
-        {/* YouTube Autocomplete Dropdown Popup */}
+        {/* Command Palette Dropdown */}
         {isOpen && (
-          <div className="yt-search-dropdown" role="listbox">
-            {/* Category Filter Pills (when query typed) */}
-            {Boolean(q) && (
-              <div className="yt-search-tabs">
-                {tabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    className={`yt-search-tab-pill ${activeTab === tab.id ? 'active' : ''}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveTab(tab.id);
-                      setSelectedIndex(0);
-                    }}
-                  >
-                    <span>{tab.label}</span>
-                    {tab.count > 0 && <span className="yt-tab-count">{tab.count}</span>}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="yt-search-scroll-area">
-              {/* STATE A: EMPTY QUERY -> SHOW RECENT SEARCHES & TRENDING */}
-              {!q && (
-                <div className="yt-empty-query-menu">
-                  {/* Recent Searches Section */}
-                  {history.length > 0 && (
-                    <div className="yt-history-section">
-                      <div className="yt-section-header">
-                        <span className="yt-section-title">
-                          <History size={13} style={{ display: 'inline', marginRight: 6 }} />
-                          Recent searches
-                        </span>
-                        <button
-                          type="button"
-                          className="yt-clear-history-btn"
-                          onClick={clearAllHistory}
-                        >
-                          Clear all
-                        </button>
-                      </div>
-
-                      <div className="yt-history-list">
-                        {history.map((term, idx) => (
-                          <div
-                            key={`hist-${idx}`}
-                            className="yt-history-row"
-                            onClick={() => {
-                              setQuery(term);
-                              setActiveTab('all');
-                              setSelectedIndex(0);
-                              setIsOpen(true);
-                              (isMobileSearchActive ? mobileInputRef : inputRef).current?.focus();
-                            }}
-                          >
-                            <div className="yt-history-left">
-                              <Clock size={16} className="yt-history-icon" />
-                              <strong className="yt-history-text">{term}</strong>
-                            </div>
-                            <button
-                              type="button"
-                              className="yt-remove-history-btn"
-                              onClick={(e) => removeHistoryItem(term, e)}
-                              title="Delete from history"
-                              aria-label={`Remove ${term}`}
-                            >
-                              <X size={15} />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Trending / Recommended Topics */}
-                  <div className="yt-trending-section">
-                    <div className="yt-section-header">
-                      <span className="yt-section-title">
-                        <TrendingUp size={13} style={{ display: 'inline', marginRight: 6, color: '#0d9488' }} />
-                        Trending across Podar Pathways
-                      </span>
-                    </div>
-
-                    <div className="yt-trending-chips">
-                      {TRENDING_TOPICS.map((topic, i) => (
-                        <button
-                          key={`trend-${i}`}
-                          type="button"
-                          className="yt-trending-chip"
-                          onClick={() => {
-                            setQuery(topic.text);
-                            handleSelect(topic.page, topic.text);
-                          }}
-                        >
-                          <TrendingUp size={13} className="yt-trend-icon" />
-                          <span className="yt-trend-text">{topic.text}</span>
-                          <span className="yt-trend-badge">{topic.tag}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+          <div className="gs-dropdown" role="listbox">
+            {q ? (
+              <>
+                <div className="gs-tabs">
+                  {tabs.map(t => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={`gs-tab ${activeTab === t.id ? 'is-active' : ''}`}
+                      onMouseDown={e => e.preventDefault()}
+                      onClick={() => { setActiveTab(t.id); setSelectedIndex(0); }}
+                    >
+                      <span>{t.label}</span>
+                      <span className="gs-tab-count">{t.count}</span>
+                    </button>
+                  ))}
                 </div>
-              )}
 
-              {/* STATE B: QUERY ACTIVE WITH 0 MATCHES */}
-              {Boolean(q) && totalCount === 0 && (
-                <div className="yt-search-no-results">
-                  <div className="yt-no-results-icon">
-                    <Search size={24} />
-                  </div>
-                  <strong>No exact matches for "{query}"</strong>
-                  <p>Try searching for a course, project name, or career skill.</p>
-                  <div className="yt-suggested-queries">
-                    {['React', 'AWS', 'Python', 'Certificates', 'Resume', 'Interview'].map((chip) => (
-                      <button
-                        key={chip}
-                        type="button"
-                        className="yt-suggestion-chip"
-                        onClick={() => {
-                          setQuery(chip);
-                          setActiveTab('all');
-                          setSelectedIndex(0);
-                        }}
-                      >
-                        {chip}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* STATE C: QUERY ACTIVE WITH MATCHES */}
-              {Boolean(q) && totalCount > 0 && (
-                <div className="yt-search-results-list">
-                  {groups.map((group) => (
-                    <div key={group.id} className="yt-result-group">
-                      <div className="yt-result-group-header">
-                        <span className="yt-group-title">{group.title}</span>
-                        <span className="yt-group-count">{group.items.length}</span>
-                      </div>
-
-                      {group.items.map((item, idx) => {
-                        const currentFlatIdx = runningIndex++;
-                        const isSelected = currentFlatIdx === selectedIndex;
-                        const IconComponent = item.icon || Search;
-                        const itemTitle = item.title || item.name;
-                        const itemPage = item.page || item.id;
-                        const itemDesc = item.desc || item.tags || '';
-                        const badgeText = item.badge || item.category;
-
+                <div className="gs-results">
+                  {groups.length > 0 ? groups.map(group => (
+                    <div key={group.id} className="gs-group">
+                      <div className="gs-group-title">{group.title}</div>
+                      {group.items.slice(0, 6).map(item => {
+                        const idx = runningIndex++;
+                        const Icon = item.icon || Search;
+                        const active = idx === selectedIndex;
                         return (
-                          <div
-                            key={`${group.id}-${idx}`}
-                            className={`yt-result-row ${isSelected ? 'is-selected' : ''}`}
-                            onMouseEnter={() => setSelectedIndex(currentFlatIdx)}
-                            onClick={() => handleSelect(itemPage, itemTitle)}
-                            role="option"
-                            aria-selected={isSelected}
+                          <button
+                            key={`${group.id}-${item.id}`}
+                            type="button"
+                            className={`gs-item ${active ? 'is-selected' : ''}`}
+                            onMouseEnter={() => setSelectedIndex(idx)}
+                            onMouseDown={e => e.preventDefault()}
+                            onClick={() => handleSelect(item.page, item.title)}
                           >
-                            {/* Icon / Avatar */}
-                            <div className={`yt-row-icon yt-icon-${group.type}`}>
-                              <IconComponent size={16} />
-                            </div>
-
-                            {/* Content */}
-                            <div className="yt-row-content">
-                              <div className="yt-row-title-line">
-                                <span className="yt-row-title">
-                                  <HighlightMatch text={itemTitle} query={q} />
-                                </span>
-                                {badgeText && (
-                                  <span className={`yt-row-badge yt-badge-${group.type}`}>
-                                    {badgeText}
-                                  </span>
-                                )}
-                              </div>
-                              {itemDesc && (
-                                <span className="yt-row-desc">
-                                  <HighlightMatch text={itemDesc} query={q} />
-                                </span>
-                              )}
-                            </div>
-
-                            {/* Action indicator */}
-                            <div className="yt-row-action">
-                              {isSelected ? (
-                                <div className="yt-enter-pill">
-                                  <span>Open</span>
-                                  <CornerDownLeft size={11} />
-                                </div>
-                              ) : (
-                                <ChevronRight size={14} className="yt-row-arrow" />
-                              )}
-                            </div>
-                          </div>
+                            <span className="gs-item-icon"><Icon size={15} strokeWidth={1.6} /></span>
+                            <span className="gs-item-body">
+                              <strong className="gs-item-title"><HighlightMatch text={item.title} query={query} /></strong>
+                              {item.desc && <span className="gs-item-desc"><HighlightMatch text={item.desc} query={query} /></span>}
+                            </span>
+                            {item.category && <span className="gs-item-badge">{item.category}</span>}
+                            <CornerDownLeft size={13} className="gs-item-enter" />
+                          </button>
                         );
                       })}
                     </div>
-                  ))}
+                  )) : (
+                    <div className="gs-empty">
+                      No matches found for <strong>"{query}"</strong>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              </>
+            ) : (
+              <div className="gs-results">
+                {history.length > 0 && (
+                  <div className="gs-group">
+                    <div className="gs-group-head">
+                      <span className="gs-group-title">Recent</span>
+                      <button type="button" className="gs-text-btn" onMouseDown={e => e.preventDefault()} onClick={clearHistory}>
+                        <Trash2 size={12} /> Clear
+                      </button>
+                    </div>
+                    {history.map(term => (
+                      <div
+                        key={term}
+                        className="gs-item"
+                        role="button"
+                        tabIndex={0}
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => { setQuery(term); setSelectedIndex(0); }}
+                      >
+                        <span className="gs-item-icon"><Clock size={14} strokeWidth={1.6} /></span>
+                        <span className="gs-item-body"><strong className="gs-item-title">{term}</strong></span>
+                        <button
+                          type="button"
+                          className="gs-clear"
+                          onMouseDown={e => e.preventDefault()}
+                          onClick={e => removeHistory(term, e)}
+                          aria-label={`Remove ${term}`}
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
-            {/* Footer with YouTube / Keyboard Shortcuts */}
-            <div className="yt-search-footer">
-              <div className="yt-footer-shortcuts">
-                <span className="yt-shortcut-item">
-                  <kbd className="yt-mini-kbd">↑</kbd>
-                  <kbd className="yt-mini-kbd">↓</kbd>
-                  <span className="yt-shortcut-lbl">Navigate</span>
-                </span>
-                <span className="yt-shortcut-item">
-                  <kbd className="yt-mini-kbd">↵</kbd>
-                  <span className="yt-shortcut-lbl">Select</span>
-                </span>
-                <span className="yt-shortcut-item">
-                  <kbd className="yt-mini-kbd">esc</kbd>
-                  <span className="yt-shortcut-lbl">Close</span>
-                </span>
+                <div className="gs-group">
+                  <div className="gs-group-title">Quick Navigation</div>
+                  {pages.slice(0, 6).map(p => {
+                    const Icon = p.icon;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="gs-item"
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => handleSelect(p.id, p.title)}
+                      >
+                        <span className="gs-item-icon"><Icon size={15} strokeWidth={1.6} /></span>
+                        <span className="gs-item-body">
+                          <strong className="gs-item-title">{p.title}</strong>
+                          <span className="gs-item-desc">{p.desc}</span>
+                        </span>
+                        <span className="gs-item-badge">{p.category}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="yt-footer-count">
-                <span>{Boolean(q) ? `${totalCount} results` : 'Search Podar Pathways'}</span>
-              </div>
-            </div>
+            )}
+
           </div>
         )}
-
       </div>
     </>
   );

@@ -33,7 +33,6 @@ export function PCareScoreBreakdown({ student }) {
           </section>
         ))}
       </div>
-      {summary.groups.some(group => group.value === null || group.metrics.some(metric => metric.value === null)) && <p className="pcare-reference-note">— Scores will appear when assessment data is available.</p>}
     </div>
   );
 }

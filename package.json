@@ -1,17 +1,13 @@
 {
   "name": "podar-pathways",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "start": "node scripts/start-server.mjs",
-    "dev": "node scripts/start-server.mjs",
-    "server": "node scripts/start-server.mjs",
+    "start": "C:\\xampp\\php\\php.exe -S 0.0.0.0:8000 -t public public/router.php",
+    "dev": "C:\\xampp\\php\\php.exe -S 0.0.0.0:8000 -t public public/router.php",
     "build": "vite build",
-    "build:zip": "node scripts/build-zip.mjs",
-    "tunnel": "npx localtunnel --port 5000",
-    "client:dev": "vite",
-    "backend": "cd backend && C:\\xampp\\php\\php.exe artisan serve --port=8000"
+    "client:dev": "vite"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
@@ -20,5 +16,9 @@
     "react-dom": "latest",
     "vite": "latest",
     "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "canvas": "^3.2.3",
+    "docx": "^9.16.0"
   }
 }
